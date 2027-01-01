@@ -40,6 +40,19 @@ export const sphere = (n, r) =>
     return [Math.cos(a) * k * s, y * s, Math.sin(a) * k * s]
   })
 
+// A ball of radius r, plus two flat rings around it for the fire to orbit in.
+export const sun = (n, r) =>
+  build(n, (i) => {
+    const a = Math.random() * Math.PI * 2
+    if (i % 5 < 2) {
+      const ring = r * (i % 5 ? 1.5 : 1.28) + rand(r * 0.035)
+      return [Math.cos(a) * ring, rand(r * 0.025), Math.sin(a) * ring]
+    }
+    const y = rand()
+    const k = Math.sqrt(1 - y * y) * r
+    return [Math.cos(a) * k, y * r, Math.sin(a) * k]
+  })
+
 // Anamorphic text: each dot is pushed a random distance along the line from the
 // camera, so the word only lines up when seen straight on.
 export function hiddenName(n, text, width, camZ) {
@@ -55,24 +68,12 @@ export function hiddenName(n, text, width, camZ) {
   )
   return build(n, () => {
     const p = pts[(Math.random() * pts.length) | 0]
-    const s = 1 + rand(0.45)
+    const s = 1 + rand(0.2)
     return [p[0] * width * s, p[1] * width * s, camZ * (1 - s)]
   })
 }
 
 export const field = (n, w, h) => build(n, () => [rand(w), rand(h), rand(5) - 3])
-
-export const clusters = (n, centres, r) =>
-  build(n, (i) => {
-    const y = rand()
-    const a = Math.random() * Math.PI * 2
-    const k = Math.sqrt(1 - y * y)
-    // one dot in five draws the thin outer globe, the rest form the skill clusters
-    if (i % 5 === 0) return [Math.cos(a) * k * r, y * r, Math.sin(a) * k * r]
-    const c = centres[i % centres.length]
-    const s = r * 0.34 * Math.cbrt(Math.random())
-    return [c[0] * r + Math.cos(a) * k * s, c[1] * r + y * s, c[2] * r + Math.sin(a) * k * s]
-  })
 
 // A flat word facing the camera (used by the intro).
 export function word(n, text, width) {
@@ -121,7 +122,46 @@ export function ordered(pos, camZ) {
   return out
 }
 
+const path = (g, points) => {
+  g.beginPath()
+  points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
+  g.stroke()
+}
+
 const icons = {
+  // languages: </>
+  code(g) {
+    g.lineWidth = 42
+    path(g, [[180, 170], [50, 300], [180, 430]])
+    path(g, [[420, 170], [550, 300], [420, 430]])
+    path(g, [[350, 130], [250, 470]])
+  },
+  // frameworks: stacked layers
+  layers(g) {
+    g.lineWidth = 30
+    path(g, [[300, 70], [540, 190], [300, 310], [60, 190], [300, 70]])
+    path(g, [[60, 300], [300, 420], [540, 300]])
+    path(g, [[60, 410], [300, 530], [540, 410]])
+  },
+  // tools: a terminal window
+  terminal(g) {
+    g.lineWidth = 28
+    g.strokeRect(50, 100, 500, 400)
+    path(g, [[50, 185], [550, 185]])
+    path(g, [[130, 260], [220, 335], [130, 410]])
+    path(g, [[270, 420], [420, 420]])
+  },
+  // concepts: a binary tree
+  tree(g) {
+    g.lineWidth = 18
+    const nodes = [[300, 90], [170, 280], [430, 280], [90, 490], [250, 490], [510, 490]]
+    for (const [a, b] of [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5]]) path(g, [nodes[a], nodes[b]])
+    for (const [x, y] of nodes) {
+      g.beginPath()
+      g.arc(x, y, 52, 0, Math.PI * 2)
+      g.fill()
+    }
+  },
   leaf(g) {
     g.beginPath()
     g.moveTo(130, 470)

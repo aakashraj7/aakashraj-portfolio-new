@@ -1,16 +1,15 @@
 import * as THREE from 'three'
 import * as shapes from './shapes'
+import { BLAZE_GLSL, blazeMove, createHalo } from './blaze'
 
-const CAM_Z = 10
+const CAM_Z = 24
+// keeps the tunnel coming right up to the camera
+const TUNNEL_SHIFT = CAM_Z - 10
 // Where the pointer must be (-1..1) for the hidden name to line up.
 const SWEET = { x: 0.45, y: -0.25 }
 
-export const CLUSTER_CENTRES = [
-  [-0.75, 0.5, 0.45],
-  [0.75, 0.45, -0.5],
-  [0.5, -0.6, 0.65],
-  [-0.55, -0.55, -0.6],
-]
+// one symbol per skill group, in the order they are listed
+const SKILL_ICONS = ['code', 'layers', 'terminal', 'tree']
 
 // A dot waits for its delay, then travels for this share of the whole move.
 const TRAVEL = 0.6
@@ -23,23 +22,27 @@ const vertexShader = /* glsl */ `
   attribute float aSeed;
   attribute float aDelay;
   uniform float uMix, uTime, uScale, uSize, uFlow, uAspect, uRipple;
+  uniform float uBlaze, uRadius, uTwist, uBlazeTime;
   uniform mat3 uRot;
   uniform vec3 uOff;
   uniform vec2 uPointer, uClick;
   varying float vAlpha;
 
+${BLAZE_GLSL}
   void main() {
     float t = clamp((uMix - aDelay) / ${TRAVEL.toFixed(2)}, 0.0, 1.0);
     t = t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
 
     vec3 target = aTo;
-    if (uFlow > 0.5) target.z = mod(target.z + 24.0 + uTime * 3.0, 26.0) - 18.0;
+    if (uFlow > 0.5) target.z = mod(target.z + 24.0 + uTime * 3.0, 26.0) - 18.0 + ${TUNNEL_SHIFT.toFixed(1)};
+    float light = 1.0;
+    if (uBlaze > 0.5) light = blaze(target, uRadius, uBlazeTime);
     target = uRot * target + uOff;
 
     // all dots curve the same way, so a change reads as one flowing movement
     vec3 p = mix(aFrom, target, t);
     float s = sin(t * 3.14159265);
-    float a = s * ${TWIST.toFixed(2)};
+    float a = s * uTwist;
     p.xy = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
     p.z += s * ${LIFT.toFixed(2)} * aSeed;
     p *= uScale;
@@ -57,8 +60,8 @@ const vertexShader = /* glsl */ `
     clip.xy += push / vec2(uAspect, 1.0) * clip.w;
 
     gl_Position = clip;
-    gl_PointSize = uSize * (0.6 + aSeed) * clamp(10.0 / clip.w, 0.5, 2.5);
-    vAlpha = (0.45 + 0.55 * fract(aSeed * 7.0)) * smoothstep(0.3, 2.5, clip.w);
+    gl_PointSize = uSize * (0.6 + aSeed) * clamp(${CAM_Z.toFixed(1)} / clip.w, 0.5, 2.5);
+    vAlpha = (0.45 + 0.55 * fract(aSeed * 7.0)) * smoothstep(0.3, 2.5, clip.w) * mix(1.0, light, t);
   }
 `
 
@@ -82,7 +85,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   // fewer dots on phones, whichever way they are held
   const N = Math.min(window.innerWidth, window.innerHeight) < 600 ? 7000 : 18000
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
+  const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 200)
   camera.position.z = CAM_Z
 
   const geo = new THREE.BufferGeometry()
@@ -101,6 +104,10 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     uSize: { value: 2 * dpr },
     uAlpha: { value: 1 },
     uFlow: { value: 0 },
+    uBlaze: { value: 0 },
+    uBlazeTime: { value: 0 },
+    uRadius: { value: 1 },
+    uTwist: { value: TWIST },
     uAspect: { value: 1 },
     uRipple: { value: 1 },
     uRot: { value: new THREE.Matrix3() },
@@ -119,6 +126,8 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   const points = new THREE.Points(geo, material)
   points.frustumCulled = false
   scene.add(points)
+  const halo = createHalo()
+  scene.add(halo)
 
   let stages = {}
   let anchors = []
@@ -130,7 +139,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   let candidateFor = 0
   let introTime = intro && !reduced ? 0 : -1
   const pointer = { x: 0, y: 0 }
-  const drag = { x: 0, y: 0, down: false, lastX: 0, lastY: 0 }
+  let group = 0 // which skill group is picked
   let revealed = false
 
   function layout() {
@@ -142,9 +151,11 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     const textScale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 17
     u.uSize.value = 2 * dpr * Math.max(1, textScale)
     camera.aspect = w / h
+    // a fixed visible height, whatever the camera distance
+    camera.fov = (2 * Math.atan(4.663 / CAM_Z) * 180) / Math.PI
     camera.updateProjectionMatrix()
     u.uAspect.value = w / h
-    const vh = 2 * CAM_Z * Math.tan((25 * Math.PI) / 180)
+    const vh = 9.326
     const vw = vh * camera.aspect
     const wide = camera.aspect > 1
     const side = wide ? [vw * 0.23, 0, 0] : [0, vh * 0.24, 0]
@@ -153,22 +164,29 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     const r = size * 0.55
     const names = ['leaf', 'bolt', 'wave', 'question']
     stages = {
-      hero: { pos: shapes.sphere(N, r * 1.15), off: wide ? side : [0, vh * 0.14, 0], spin: 0.12, alpha: 0.85 },
+      hero: {
+        pos: shapes.sun(N, r * 0.74),
+        off: wide ? [vw * 0.255, 0, 0] : [0, vh * 0.16, 0],
+        blaze: true,
+        radius: r * 0.74,
+        alpha: 0.9,
+      },
       name: { pos: shapes.hiddenName(N, 'AAKASHRAJ', vw * 0.86, CAM_Z), off: [0, 0, 0], illusion: true, alpha: 0.9 },
       about: { pos: shapes.field(N, vw * 0.8, vh * 0.8), off: [0, 0, 0], alpha: 0.18 },
-      skills: { pos: shapes.clusters(N, CLUSTER_CENTRES, r * 0.82), off: side, drag: true, alpha: 0.75 },
       journey: { pos: shapes.tunnel(N), off: [0, 0, 0], flow: reduced ? 0 : 1, alpha: 0.5 },
       contact: { pos: shapes.oneDot(N), off: wide ? [0, 1.6, 0] : [0, 2, 0], spin: 0.3, alpha: 0.9 },
     }
     names.forEach((name, i) => {
       stages[name] = { pos: shapes.icon(N, name, size), off: i % 2 && wide ? left : side, sway: true, alpha: 0.85 }
     })
+    SKILL_ICONS.forEach((name, i) => {
+      stages[`skill${i}`] = { pos: shapes.icon(N, name, size), off: side, sway: true, alpha: 0.85 }
+    })
     const wordWidth = Math.min(vw * 0.8, vh * 1.5)
     stages.spark = { pos: shapes.sphere(N, 0.07), off: [0, 0, 0], alpha: 1 }
     stages.burst = { pos: shapes.field(N, vw * 0.75, vh * 0.7), off: [0, 0, 0], alpha: 0.9 }
     stages.hello = { pos: shapes.word(N, 'HELLO.', wordWidth), off: [0, 0, 0], alpha: 1 }
     for (const stage of Object.values(stages)) stage.pos = shapes.ordered(stage.pos, CAM_Z)
-    stages.skills.radius = r * 0.82
 
     measure()
     // after a resize, show the new shape straight away
@@ -194,35 +212,50 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
         const j = i * 3
         const t = ease(Math.min(1, Math.max(0, (u.uMix.value - delay[i]) / TRAVEL)))
         v.set(to[j], to[j + 1], to[j + 2])
-        if (flowing) v.z = ((((v.z + 24 + u.uTime.value * 3) % 26) + 26) % 26) - 18
+        if (flowing) v.z = ((((v.z + 24 + u.uTime.value * 3) % 26) + 26) % 26) - 18 + TUNNEL_SHIFT
+        if (u.uBlaze.value > 0.5) blazeMove(v, u.uRadius.value, u.uBlazeTime.value)
         v.applyMatrix3(u.uRot.value).add(u.uOff.value)
         const x = from[j] + (v.x - from[j]) * t
         const y = from[j + 1] + (v.y - from[j + 1]) * t
         const s = Math.sin(t * Math.PI)
-        const a = s * TWIST
+        const a = s * u.uTwist.value
         from[j] = x * Math.cos(a) - y * Math.sin(a)
         from[j + 1] = x * Math.sin(a) + y * Math.cos(a)
         from[j + 2] += (v.z - from[j + 2]) * t + s * LIFT * seeds[i]
       }
     } else {
-      from.set(stages[name].pos)
+      // first appearance: every dot starts at one point, the heart of the shape
+      const [ox, oy] = stages[name].off
+      for (let i = 0; i < N; i++) {
+        const r = name === 'spark' ? 0 : 0.06 * Math.cbrt(Math.random())
+        const a = Math.random() * Math.PI * 2
+        from.set([ox + Math.cos(a) * r, oy + Math.sin(a) * r, 0], i * 3)
+      }
+      if (name === 'spark') from.set(stages[name].pos)
     }
+    const birth = !active && name !== 'spark'
+    u.uTwist.value = birth ? 0 : TWIST
     to.set(stages[name].pos)
     // the order in which dots set off: a wave across the screen, or outwards
     for (let i = 0; i < N; i++) {
       const j = i * 3
       let k
-      if (sweep === 'out') k = Math.hypot(from[j], from[j + 1]) * 4 + seeds[i] * 0.5
+      if (birth) k = seeds[i]
+      else if (sweep === 'out') k = Math.hypot(from[j], from[j + 1]) * 4 + seeds[i] * 0.5
       else k = 0.5 + ((sweep === 'up' ? 1 : -1) * to[j + 1]) / 9 + to[j] / 40
       delay[i] = Math.min(1, Math.max(0, k * 0.75 + seeds[i] * 0.25)) * (1 - TRAVEL)
     }
     geo.attributes.aFrom.needsUpdate = geo.attributes.aTo.needsUpdate = geo.attributes.aDelay.needsUpdate = true
-    alphaFrom = u.uAlpha.value
+    alphaFrom = birth ? 1 : u.uAlpha.value
     alphaTo = stages[name].alpha
     duration = reduced ? 0.001 : seconds
     u.uMix.value = 0
     active = name
   }
+
+  // the skills section shows whichever group is picked
+  const shapeFor = (section) => (section === 'skills' ? `skill${group}` : section)
+  const sectionOf = (shape) => (shape?.startsWith('skill') ? 'skills' : shape)
 
   // The section nearest the middle of the screen. The small bias stops flicker.
   function nearestSection() {
@@ -230,13 +263,13 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     let best = null
     let bestDistance = Infinity
     for (const a of anchors) {
-      const d = Math.abs(c - a.y) - (a.stage === active ? 40 : 0)
+      const d = Math.abs(c - a.y) - (a.stage === sectionOf(active) ? 40 : 0)
       if (d < bestDistance) [best, bestDistance] = [a.stage, d]
     }
     return best
   }
 
-  // The intro: one dot, a burst, a greeting, then the globe.
+  // The intro: one dot, a burst, a greeting, then the opening sphere.
   const script = [
     [0, () => morph('spark', 0.001)],
     [1.5, () => morph('burst', 1.3, 'out')],
@@ -249,7 +282,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     if (introTime < 0) return
     introTime = -1
     u.uScale.value = 1
-    morph(nearestSection(), quick ? 0.9 : 1.8)
+    morph(shapeFor(nearestSection()), quick ? 0.9 : 1.8)
     onIntroEnd?.()
   }
 
@@ -263,13 +296,14 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   }
 
   function follow(dt) {
-    const next = nearestSection()
+    const next = shapeFor(nearestSection())
     if (next !== candidate) [candidate, candidateFor] = [next, 0]
     else candidateFor += dt
     // wait a beat, so a fast scroll does not visit every shape on the way
     if (next !== active && (candidateFor > 0.09 || !active)) {
-      const down = anchors.findIndex((a) => a.stage === next) > anchors.findIndex((a) => a.stage === active)
-      morph(next, 1.5, down ? 'down' : 'up')
+      const at = (shape) => anchors.findIndex((a) => a.stage === sectionOf(shape))
+      const within = sectionOf(next) === sectionOf(active)
+      morph(next, !active ? 2.2 : within ? 1.1 : 1.5, at(next) >= at(active) ? 'down' : 'up')
     }
   }
 
@@ -293,10 +327,6 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     if (stage.sway && !reduced) {
       y = Math.sin(time * 0.6) * 0.35 + pointer.x * 0.25
       x = -pointer.y * 0.15
-    }
-    if (stage.drag) {
-      y = drag.x + spinAngle * 0.12
-      x = drag.y
     }
     if (stage.illusion) {
       x = yawPitch.x
@@ -332,22 +362,21 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     rotation(stage, u.uRot.value, time)
     u.uOff.value.fromArray(stage.off)
     u.uFlow.value = stage.flow || 0
+    u.uBlaze.value = stage.blaze ? 1 : 0
+    if (stage.radius) u.uRadius.value = stage.radius
+    u.uBlazeTime.value = reduced ? 0 : time
+
+    // the glow rises as the sphere forms and dies away when the dots leave
+    const glow = stage.blaze ? u.uMix.value ** 2 : 0
+    halo.material.uniforms.uLevel.value += (glow - halo.material.uniforms.uLevel.value) * (1 - Math.exp(-dt * 5))
+    halo.material.uniforms.uTime.value = u.uBlazeTime.value
+    halo.position.fromArray(stages.hero.off)
+    halo.scale.setScalar(stages.hero.radius * 4 * u.uScale.value)
     u.uAlpha.value = alphaFrom + (alphaTo - alphaFrom) * u.uMix.value
     renderer.render(scene, camera)
 
     onFrame({
       alignment: solved ? 100 : Math.round(Math.max(0, 1 - dist / 1.6) * 99),
-      // screen positions of the skill cluster centres, for the labels
-      labels: CLUSTER_CENTRES.map((p) => {
-        const stage = stages.skills
-        const v = new THREE.Vector3(...p).multiplyScalar(stage.radius)
-        const m = new THREE.Matrix3()
-        rotation(stage, m, time)
-        v.applyMatrix3(m)
-        const depth = v.z
-        v.add(new THREE.Vector3().fromArray(stage.off)).project(camera)
-        return { x: ((v.x + 1) / 2) * host.clientWidth, y: ((1 - v.y) / 2) * host.clientHeight, front: depth > 0 }
-      }),
     })
   }
 
@@ -357,26 +386,15 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     // sideways position counts towards solving the hidden name.
     pointer.y = e.pointerType === 'touch' ? SWEET.y : 1 - (e.clientY / window.innerHeight) * 2
     if (e.pointerType === 'mouse') u.uPointer.value.set(pointer.x, pointer.y)
-    if (drag.down) {
-      drag.x += (e.clientX - drag.lastX) * 0.008
-      drag.y = Math.max(-1, Math.min(1, drag.y + (e.clientY - drag.lastY) * 0.005))
-      drag.lastX = e.clientX
-      drag.lastY = e.clientY
-    }
   }
   const down = (e) => {
     move(e)
     u.uClick.value.set(pointer.x, pointer.y)
     u.uRipple.value = reduced ? 1 : 0
-    if (e.target.closest('a, button')) return
-    Object.assign(drag, { down: true, lastX: e.clientX, lastY: e.clientY })
   }
-  const up = () => (drag.down = false)
 
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerdown', down)
-  window.addEventListener('pointerup', up)
-  window.addEventListener('pointercancel', up)
 
   // Rebuild only when the width changes; phone toolbars change the height while scrolling.
   let width = window.innerWidth
@@ -399,6 +417,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
 
   return {
     skipIntro: () => endIntro(true),
+    setGroup: (i) => (group = i),
     reveal: () => (revealed = !revealed),
     destroy() {
       cancelAnimationFrame(raf)
@@ -406,11 +425,11 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
       observer.disconnect()
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerdown', down)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
       window.removeEventListener('resize', resize)
       geo.dispose()
       material.dispose()
+      halo.geometry.dispose()
+      halo.material.dispose()
       renderer.dispose()
       renderer.domElement.remove()
     },

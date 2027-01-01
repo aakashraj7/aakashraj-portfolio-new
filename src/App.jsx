@@ -30,7 +30,6 @@ const finishIntro = () => {
 export default function App() {
   const host = useRef(null)
   const dots = useRef(null)
-  const labels = useRef([])
   const meter = useRef(null)
   const [shown, setShown] = useState(false)
   const [group, setGroup] = useState(0)
@@ -46,17 +45,11 @@ export default function App() {
         dots.current = createDots(host.current, {
           intro: playIntro,
           onIntroEnd: finishIntro,
-          onFrame({ alignment, labels: positions }) {
+          onFrame({ alignment }) {
             if (meter.current) {
               const text = alignment === 100 ? 'Found it.' : `${alignment}% aligned`
               if (meter.current.textContent !== text) meter.current.textContent = text
             }
-            positions.forEach((p, i) => {
-              const el = labels.current[i]
-              if (!el) return
-              el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`
-              el.style.opacity = p.front ? 1 : 0.4
-            })
           },
         })
       } catch (error) {
@@ -73,21 +66,16 @@ export default function App() {
     }
   }, [])
 
+  useEffect(() => {
+    dots.current?.setGroup(group)
+  }, [group])
+
   // Any attempt to scroll, tap or type skips the intro.
   useEffect(() => {
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
     const skip = () => dots.current?.skipIntro()
     events.forEach((e) => window.addEventListener(e, skip, { passive: true }))
     return () => events.forEach((e) => window.removeEventListener(e, skip))
-  }, [])
-
-  // Show skill labels only while the skills section is on screen.
-  const skillsRef = useRef(null)
-  const [skillsVisible, setSkillsVisible] = useState(false)
-  useEffect(() => {
-    const io = new IntersectionObserver(([e]) => setSkillsVisible(e.isIntersecting), { threshold: 0.7 })
-    io.observe(skillsRef.current)
-    return () => io.disconnect()
   }, [])
 
   return (
@@ -103,20 +91,6 @@ export default function App() {
       </div>
 
       <Header />
-
-      <div className={`labels ${skillsVisible ? 'on' : ''}`} aria-hidden="true">
-        {skills.map((s, i) => (
-          <button
-            key={s.group}
-            tabIndex={-1}
-            ref={(el) => (labels.current[i] = el)}
-            className={group === i ? 'active' : ''}
-            onClick={() => setGroup(i)}
-          >
-            {s.group}
-          </button>
-        ))}
-      </div>
 
       <main id="top">
         <section className="hero" data-stage="hero">
@@ -163,16 +137,26 @@ export default function App() {
           <MotionWord word="BUILDER" />
         </section>
 
-        <section className="skills" data-stage="skills" id="skills" ref={skillsRef}>
-          <div className="panel">
+        <section className="skills" data-stage="skills" id="skills">
+          <div className="skill-list">
             <p className="eyebrow">Skills</p>
-            <h2>Spin the globe.</h2>
-            <p>Drag sideways, or pick a group.</p>
-            <ul className="groups">
+            <h2>What I work with.</h2>
+            <ul>
               {skills.map((s, i) => (
-                <li key={s.group} className={group === i ? 'active' : ''}>
-                  <button onClick={() => setGroup(i)}>{s.group}</button>
-                  <span>{s.items.join(' · ')}</span>
+                <li key={s.group}>
+                  <button
+                    aria-pressed={group === i}
+                    onClick={() => setGroup(i)}
+                    onPointerEnter={(e) => e.pointerType === 'mouse' && setGroup(i)}
+                    onFocus={() => setGroup(i)}
+                  >
+                    <span className="skill-group">{s.group}</span>
+                    <span className="skill-items">
+                      {s.items.map((item) => (
+                        <span key={item}>{item}</span>
+                      ))}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
