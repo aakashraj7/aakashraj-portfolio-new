@@ -20,7 +20,7 @@ export const about = {
 
 export const club = {
   role: 'Vice President',
-  text: 'Celestius is the tech club at Chennai Institute of Technology (CIT). I help build its websites, with more on the way.',
+  text: 'Celestius is a tech club at Chennai Institute of Technology (CIT). I help build its websites, with more on the way.',
   url: 'https://celestius.in',
   sites: [
     { domain: 'celestius.in', part: 'Frontend design' },

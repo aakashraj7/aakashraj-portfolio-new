@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
 import ClubCard from './components/ClubCard'
 import Contact from './components/Contact'
+import Footer from './components/Footer'
 import GitHub from './components/GitHub'
 import Journey from './components/Journey'
+import Resume from './components/Resume'
+import { openResume } from './openResume'
 import { createDots } from './dots/engine'
 import { openedAtStart, startRouter } from './router'
 import { about, profile, projects, skills } from './content'
@@ -120,6 +123,7 @@ export default function App() {
       </div>
 
       <Header />
+      <Resume />
 
       <main id="top">
         <section className="hero" data-stage="hero">
@@ -128,6 +132,7 @@ export default function App() {
           <p className="lead">{profile.intro}</p>
           <div className="actions">
             <a className="button solid" href="/projects">Skip to projects</a>
+            <button onClick={openResume}>View resume</button>
             <span className="hint">or scroll down ↓</span>
           </div>
         </section>
@@ -222,6 +227,8 @@ export default function App() {
             </button>
           </div>
         </section>
+
+        <Footer />
       </main>
     </>
   )

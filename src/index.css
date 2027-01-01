@@ -43,6 +43,8 @@ main { position: relative; z-index: 1; }
 .links a:hover { color: #fff; }
 .links a[aria-current] { color: #000; }
 .pill { position: absolute; top: 0.25rem; bottom: 0.25rem; left: 0; border-radius: 99px; background: #fff; opacity: 0; transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1), width 0.45s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.3s; }
+.links li > button { position: relative; display: block; min-height: 0; padding: 0.4rem 1.1rem; border: 0; background: none; font: inherit; line-height: inherit; color: var(--dim); }
+.links li > button:hover { color: #fff; }
 .cta { justify-self: end; }
 /* projects dropdown: opens on hover or keyboard focus (the links are hidden on phones) */
 .has-drop { position: relative; }
@@ -89,6 +91,7 @@ main { position: relative; z-index: 1; }
   .menu [aria-current]::after { content: '●'; margin-left: auto; font-size: 0.8rem; }
   .menu p { display: flex; flex-wrap: wrap; gap: 1.5rem; font: 0.8rem 'Space Mono', monospace; }
   .menu p a { padding: 0.6rem 0; background: #000; }
+  .menu p button { min-height: 0; padding: 0.6rem 0; border: 0; border-radius: 0; background: #000; font: inherit; line-height: inherit; text-decoration: underline; text-underline-offset: 4px; }
   /* takes whatever room is left between the links and the footer */
   .menu-mark { flex: 1 0 7rem; width: 100%; min-height: 0; height: 0; }
   .menu-open, .menu-open body { overflow: hidden; }
@@ -102,6 +105,37 @@ main { position: relative; z-index: 1; }
   .menu ol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
   .menu li a { font-size: 1.3rem; padding: 0.5rem 0; }
   .menu-mark { display: none; }
+}
+
+/* the resume window */
+.resume { width: min(94vw, 56rem); height: 92dvh; max-width: none; max-height: none; margin: auto; padding: 0; color: #fff; background: #0b0b0b; border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
+.resume::backdrop { background: #000c; backdrop-filter: blur(6px); }
+.resume > div { display: flex; flex-direction: column; height: 100%; }
+.resume header { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.8rem 0.7rem 1.2rem; border-bottom: 1px solid var(--line); }
+.resume header p { margin-right: auto; font: 900 1.2rem 'Doto', 'Space Mono', monospace; font-variation-settings: 'ROND' 100; }
+.paper { flex: 1; overflow: auto; overscroll-behavior: contain; padding: clamp(0.5rem, 2vw, 1.2rem); background: #161616; }
+.paper > p { padding: 2rem; text-align: center; color: var(--dim); }
+.loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+.loader canvas { width: 100%; max-width: 24rem; flex: 1; min-height: 0; max-height: 26rem; }
+.loader p { padding: 0.8rem; font: 0.75rem 'Space Mono', monospace; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dim); }
+.sheet { position: relative; }
+.sheet + .sheet { margin-top: 1rem; }
+.sheet canvas { display: block; width: 100%; height: auto; background: #fff; }
+.sheet a { position: absolute; }
+html:has(.resume[open]) { overflow: hidden; }
+
+/* footer: solid, so the dots pass behind it */
+.foot { background: #000; border-top: 1px solid var(--line); padding: 3.5rem clamp(1rem, 7vw, 8rem) 1.5rem; font-size: 0.9rem; color: var(--dim); }
+.foot-top { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2rem; }
+.foot-name { margin-bottom: 0.6rem; font: 900 1.6rem 'Doto', 'Space Mono', monospace; font-variation-settings: 'ROND' 100; color: #fff; }
+.foot-who p + p { max-width: 22rem; }
+.foot a, .foot li button { display: inline-flex; align-items: center; min-height: 2rem; transition: color 0.2s; }
+.foot li button { padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; }
+.foot a:hover, .foot li button:hover { color: #fff; }
+.foot-end { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); font: 0.75rem 'Space Mono', monospace; }
+@media (max-width: 700px) {
+  .foot-top { grid-template-columns: 1fr 1fr; }
+  .foot-who { grid-column: 1 / -1; }
 }
 
 section:focus { outline: none; }

@@ -3,6 +3,7 @@ import { profile, projects } from '../content'
 import { setPath } from '../router'
 import Mist from './Mist'
 import MenuMark from './MenuMark'
+import { openResume } from '../openResume'
 
 const links = [
   ['about', 'About'],
@@ -125,6 +126,9 @@ export default function Header() {
                 )}
               </li>
             ))}
+            <li>
+              <button onClick={openResume}>Resume</button>
+            </li>
           </ul>
         </nav>
 
@@ -164,6 +168,14 @@ export default function Header() {
         </ol>
         <MenuMark open={open} />
         <p>
+          <button
+            onClick={() => {
+              setOpen(false)
+              openResume()
+            }}
+          >
+            Resume
+          </button>
           <a href={`mailto:${profile.email}`}>Email</a>
           <a href={profile.github} target="_blank" rel="noreferrer">GitHub ↗</a>
           <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a>
