@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
 import ClubCard from './components/ClubCard'
 import GitHub from './components/GitHub'
+import Journey from './components/Journey'
 import { createDots } from './dots/engine'
 import clubLogo from './assets/club-logo.png'
-import { about, certificates, journey, profile, projects, skills } from './content'
+import { about, profile, projects, skills } from './content'
 
 const External = ({ href, children }) => (
   <a className="button" href={href} target="_blank" rel="noreferrer">
@@ -195,21 +196,7 @@ export default function App() {
 
         <GitHub />
 
-        <section className="journey" data-stage="journey" id="journey">
-          <div className="panel">
-            <p className="eyebrow">Journey</p>
-            <h2>So far.</h2>
-            <ol>
-              {journey.map(([when, what]) => (
-                <li key={what}>
-                  <time>{when}</time>
-                  <span>{what}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="certs">Certificates: {certificates.join(' · ')}</p>
-          </div>
-        </section>
+        <Journey />
 
         <section className="contact" data-stage="contact" id="contact">
           <h2>Say hello.</h2>

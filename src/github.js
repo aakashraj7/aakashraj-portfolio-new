@@ -8,6 +8,10 @@ const CONTRIBUTIONS = `https://github-contributions-api.jogruber.de/v4/${user}`
 const PROFILE = `https://api.github.com/users/${user}`
 const EVERY = 10 * 60 * 1000
 
+// GitHub allows each visitor only a few requests an hour, so keep the last count
+const REPOS = 'github-repos'
+const savedRepos = () => Number(localStorage.getItem(REPOS)) || null
+
 const get = async (url) => {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`${res.status} from ${url}`)
@@ -47,7 +51,7 @@ export function summarise(data, today = iso(new Date())) {
 
 // Loads on arrival, then again every ten minutes and whenever the tab is reopened.
 export function useGitHub() {
-  const [state, setState] = useState({ stats: null, repos: null, failed: false, at: null })
+  const [state, setState] = useState(() => ({ stats: null, repos: savedRepos(), failed: false, at: null }))
 
   useEffect(() => {
     let live = true
@@ -56,6 +60,7 @@ export function useGitHub() {
       if (document.hidden || Date.now() - last < 60000) return
       last = Date.now()
       const [contributions, account] = await Promise.allSettled([get(CONTRIBUTIONS), get(PROFILE)])
+      if (account.status === 'fulfilled') localStorage.setItem(REPOS, account.value.public_repos)
       if (!live) return
       setState((old) => ({
         stats: contributions.status === 'fulfilled' ? summarise(contributions.value) : old.stats,

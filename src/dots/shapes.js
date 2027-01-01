@@ -153,6 +153,28 @@ export function logo(n, image, width) {
   })
 }
 
+// GitHub's mark (from their Octicons set): the disc becomes dots and the cat stays dark.
+const MARK =
+  'M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z'
+
+export function githubMark(n, width) {
+  const size = 320
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const g = c.getContext('2d', { willReadFrequently: true })
+  g.scale(size / 16, size / 16)
+  g.fill(new Path2D(MARK))
+  const data = g.getImageData(0, 0, size, size).data
+  const pts = []
+  for (let y = 0; y < size; y += 2)
+    for (let x = 0; x < size; x += 2)
+      if (data[(y * size + x) * 4 + 3] > 128) pts.push([x / size - 0.5, 0.5 - y / size])
+  return build(n, () => {
+    const p = pts[(Math.random() * pts.length) | 0]
+    return [p[0] * width + rand(0.008), p[1] * width + rand(0.008), rand(0.04)]
+  })
+}
+
 const path = (g, points) => {
   g.beginPath()
   points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))

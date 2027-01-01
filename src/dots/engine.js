@@ -190,7 +190,16 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     })
     // the club logo sits wherever the page leaves room for it, and scrolls with it
     const slot = document.querySelector('[data-logo]').getBoundingClientRect()
-    stages.about = { pos: shapes.logo(N, logo, (slot.width * vh) / h), off: [0, 0, 0], follow: true, alpha: 0.6 }
+    stages.about = {
+      pos: shapes.logo(N, logo, (slot.width * vh) / h),
+      off: [0, 0, 0],
+      follow: '[data-logo]',
+      alpha: 0.6,
+    }
+    // the GitHub mark beside the heatmap, on screens that have room for it
+    const mark = document.querySelector('[data-mark]').getBoundingClientRect()
+    if (mark.width)
+      stages.github = { pos: shapes.githubMark(N, (mark.width * vh) / h), off: [0, 0, 0], follow: '[data-mark]', alpha: 0.35 }
     SKILL_ICONS.forEach((name, i) => {
       stages[`skill${i}`] = { pos: shapes.icon(N, name, size), off: side, sway: true, alpha: 0.85 }
     })
@@ -282,7 +291,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     let best = null
     let bestDistance = Infinity
     for (const a of anchors) {
-      const d = Math.abs(c - a.y) - (a.stage === sectionOf(active) ? 40 : 0)
+      const d = Math.max(a.from - c, c - a.to, 0) - (a.stage === sectionOf(active) ? 40 : 0)
       if (d < bestDistance) [best, bestDistance] = [a.stage, d]
     }
     return best
@@ -326,22 +335,28 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     }
   }
 
-  // where the logo's space is on the page
-  let slot = { x: 0, y: 0 }
+  // where the spaces left for logos are on the page
+  const slots = {}
   function place(stage) {
     if (!stage.follow) return
     const unit = 9.326 / host.clientHeight
+    const slot = slots[stage.follow]
     stage.off[0] = (slot.x - host.clientWidth / 2) * unit
     stage.off[1] = (host.clientHeight / 2 - (slot.y - window.scrollY)) * unit
   }
 
   // where each section's middle sits on the page
   function measure() {
-    const space = document.querySelector('[data-logo]').getBoundingClientRect()
-    slot = { x: space.left + space.width / 2, y: space.top + window.scrollY + space.height / 2 }
+    for (const name of ['[data-logo]', '[data-mark]']) {
+      const space = document.querySelector(name).getBoundingClientRect()
+      slots[name] = { x: space.left + space.width / 2, y: space.top + window.scrollY + space.height / 2 }
+    }
     anchors = [...document.querySelectorAll('[data-stage]')].map((el) => {
       const box = el.getBoundingClientRect()
-      return { stage: el.dataset.stage, y: box.top + window.scrollY + box.height / 2 }
+      // a section taller than the screen counts for its whole length
+      const half = Math.min(box.height, window.innerHeight) / 2
+      const top = box.top + window.scrollY
+      return { stage: el.dataset.stage, from: top + half, to: top + box.height - half }
     })
   }
 

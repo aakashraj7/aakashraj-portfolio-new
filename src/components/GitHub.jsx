@@ -78,6 +78,8 @@ export default function GitHub() {
           </p>
         )}
       </div>
+      {/* the background dots draw the GitHub mark in this space */}
+      <a className="github-mark" data-mark href={profile.github} target="_blank" rel="noreferrer" aria-label="My GitHub profile" />
     </section>
   )
 }
