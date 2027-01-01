@@ -18,6 +18,11 @@ const get = async (url) => {
   return res.json()
 }
 
+// one request at a time, shared by the loader and the GitHub section
+let pending = null
+export const requestGitHub = () =>
+  (pending ||= Promise.allSettled([get(CONTRIBUTIONS), get(PROFILE)]).finally(() => (pending = null)))
+
 const iso = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
@@ -59,7 +64,7 @@ export function useGitHub() {
     async function load() {
       if (document.hidden || Date.now() - last < 60000) return
       last = Date.now()
-      const [contributions, account] = await Promise.allSettled([get(CONTRIBUTIONS), get(PROFILE)])
+      const [contributions, account] = await requestGitHub()
       if (account.status === 'fulfilled') localStorage.setItem(REPOS, account.value.public_repos)
       if (!live) return
       setState((old) => ({

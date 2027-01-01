@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import * as shapes from './shapes'
+import { introStages, LENGTH, script } from './intro'
 import { BLAZE_GLSL, blazeMove, createHalo } from './blaze'
 
 const CAM_Z = 24
@@ -16,6 +17,10 @@ const TRAVEL = 0.6
 const TWIST = 0.55
 const LIFT = 1.1
 
+// Blocks of words the dots must not compete with: on wide screens they fade behind these.
+const QUIET = '.boot, .hero > *, .name > .eyebrow, .name-foot, .about > div:first-child, .club-role, .club-text, .club ul, .skill-list, .panel, .contact-body'
+const QUIET_MAX = 10
+
 const vertexShader = /* glsl */ `
   attribute vec3 aFrom;
   attribute vec3 aTo;
@@ -25,7 +30,8 @@ const vertexShader = /* glsl */ `
   uniform float uBlaze, uRadius, uTwist, uBlazeTime, uAlive;
   uniform mat3 uRot;
   uniform vec3 uOff;
-  uniform vec2 uPointer, uClick;
+  uniform vec2 uPointer, uClick, uViewport;
+  uniform vec4 uQuiet[QUIET_MAX]; // middle x, y and half width, height, in screen pixels
   varying float vAlpha;
 
 ${BLAZE_GLSL}
@@ -69,6 +75,14 @@ ${BLAZE_GLSL}
     gl_Position = clip;
     gl_PointSize = uSize * (0.6 + aSeed) * clamp(${CAM_Z.toFixed(1)} / clip.w, 0.5, 2.5);
     vAlpha = (0.45 + 0.55 * fract(aSeed * 7.0)) * smoothstep(0.3, 2.5, clip.w) * mix(1.0, light, t);
+
+    vec2 px = (clip.xy / clip.w * vec2(0.5, -0.5) + 0.5) * uViewport;
+    float clear = 1.0;
+    for (int i = 0; i < QUIET_MAX; i++) {
+      vec2 out2 = max(abs(px - uQuiet[i].xy) - uQuiet[i].zw, 0.0);
+      clear = min(clear, smoothstep(0.0, 56.0, length(out2)));
+    }
+    vAlpha *= mix(0.1, 1.0, clear);
   }
 `
 
@@ -82,7 +96,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
+export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEnd, logo }) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   const dpr = Math.min(window.devicePixelRatio, 2)
   renderer.setPixelRatio(dpr)
@@ -122,9 +136,12 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     uOff: { value: new THREE.Vector3() },
     uPointer: { value: new THREE.Vector2(9, 9) },
     uClick: { value: new THREE.Vector2(9, 9) },
+    uViewport: { value: new THREE.Vector2(1, 1) },
+    uQuiet: { value: Array.from({ length: QUIET_MAX }, () => new THREE.Vector4(-9999, -9999, 0, 0)) },
   }
   const material = new THREE.ShaderMaterial({
     uniforms: u,
+    defines: { QUIET_MAX },
     vertexShader,
     fragmentShader,
     transparent: true,
@@ -150,15 +167,17 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
   let group = 0 // which skill group is picked
   let revealed = false
   let launchedAt = -10
+  let dotSize = 2 * dpr
 
   function layout() {
     // the host is as tall as the screen with the phone's toolbar hidden
     const w = host.clientWidth
     const h = host.clientHeight
     renderer.setSize(w, h, false)
+    u.uViewport.value.set(w, h)
     // dots grow together with the text on large screens
     const textScale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 17
-    u.uSize.value = 2 * dpr * Math.max(1, textScale)
+    dotSize = 2 * dpr * Math.max(1, textScale)
     camera.aspect = w / h
     // a fixed visible height, whatever the camera distance
     camera.fov = (2 * Math.atan(4.663 / CAM_Z) * 180) / Math.PI
@@ -223,10 +242,11 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
       stages[`skill${i}`] = { pos: shapes.icon(N, name, size), off: side, sway: true, alpha: 0.85 }
     })
     const wordWidth = Math.min(vw * 0.8, vh * 1.5)
-    stages.spark = { pos: shapes.sphere(N, 0.07), off: [0, 0, 0], alpha: 1 }
-    stages.burst = { pos: shapes.field(N, vw * 0.75, vh * 0.7), off: [0, 0, 0], alpha: 0.9 }
     stages.hello = { pos: shapes.word(N, 'HELLO.', wordWidth), off: [0, 0, 0], alpha: 1 }
-    for (const stage of Object.values(stages)) stage.pos = shapes.ordered(stage.pos, CAM_Z)
+    const opening = introStages(N, vw, vh)
+    Object.assign(stages, opening)
+    // the blocks keep their own dot order, or the pieces would not match up
+    for (const stage of Object.values(stages)) if (!stage.exact) stage.pos = shapes.ordered(stage.pos, CAM_Z)
 
     measure()
     // after a resize, show the new shape straight away
@@ -242,7 +262,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
 
   // Start moving to another shape from wherever the dots are right now, so that a
   // change can be interrupted at any moment without a jump.
-  function morph(name, seconds, sweep = 'down') {
+  function morph(name, seconds, sweep = 'down', twist = TWIST) {
     place(stages[name])
     const from = geo.attributes.aFrom.array
     const to = geo.attributes.aTo.array
@@ -274,14 +294,13 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
       // first appearance: every dot starts at one point, the heart of the shape
       const [ox, oy] = stages[name].off
       for (let i = 0; i < N; i++) {
-        const r = name === 'spark' ? 0 : 0.06 * Math.cbrt(Math.random())
+        const r = 0.06 * Math.cbrt(Math.random())
         const a = Math.random() * Math.PI * 2
         from.set([ox + Math.cos(a) * r, oy + Math.sin(a) * r, 0], i * 3)
       }
-      if (name === 'spark') from.set(stages[name].pos)
     }
-    const birth = !active && name !== 'spark'
-    u.uTwist.value = birth ? 0 : TWIST
+    const birth = !active
+    u.uTwist.value = birth ? 0 : twist
     to.set(stages[name].pos)
     // the order in which dots set off: a wave across the screen, or outwards
     for (let i = 0; i < N; i++) {
@@ -316,30 +335,32 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     return best
   }
 
-  // The intro: one dot, a burst, a greeting, then the opening sphere.
-  const script = [
-    [0, () => morph('spark', 0.001)],
-    [1.5, () => morph('burst', 1.3, 'out')],
-    [2.7, () => morph('hello', 1.5)],
-    [5, () => endIntro()],
-  ]
   let step = 0
+  // the intro doubles as the loader: it cannot finish until everything has arrived
+  let loaded = false
+  let skipping = false
+  ready.then(() => (loaded = true))
+  const freeAt = script.findIndex(([, shape]) => shape === 'cube')
+  const helloAt = script.findIndex(([, shape]) => shape === 'hello')
 
   function endIntro(quick) {
     if (introTime < 0) return
     introTime = -1
-    u.uScale.value = 1
     morph(shapeFor(nearestSection()), quick ? 0.9 : 1.8)
     onIntroEnd?.()
   }
 
   function direct(dt) {
     introTime += dt
-    while (step < script.length && introTime >= script[step][0]) script[step++][1]()
-    if (introTime < 0) return
-    // two heartbeats before the burst
-    const beat = (at) => Math.exp(-((introTime - at) ** 2) * 130)
-    u.uScale.value = introTime < 1.5 ? 1 + (beat(0.55) + beat(1.0)) * 2.2 : 1
+    if (skipping && loaded) return endIntro(true)
+    // still loading: let the free dots go round their shapes again
+    if (!loaded && step === helloAt && introTime >= script[helloAt][0]) [step, introTime] = [freeAt, script[freeAt][0]]
+    while (step < script.length && introTime >= script[step][0]) {
+      const [, shape, seconds, sweep, twist, caption] = script[step++]
+      morph(shape, seconds, sweep, twist)
+      if (caption) onIntroStep?.(caption, script[step]?.[0] / LENGTH || 1)
+    }
+    if (introTime >= LENGTH) endIntro()
   }
 
   function follow(dt) {
@@ -364,13 +385,32 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     stage.off[1] = (host.clientHeight / 2 - (slot.y - window.scrollY)) * unit + (stage.nudge?.[1] || 0)
   }
 
+  // tell the shader where the words are on screen right now
+  let words = []
+  function hush() {
+    let used = 0
+    if (window.innerWidth > 900) {
+      for (const el of words) {
+        // while the intro runs, the page's own text is still hidden
+        if (introTime >= 0 && !el.matches('.boot')) continue
+        const r = el.getBoundingClientRect()
+        if (!r.width || r.bottom < 0 || r.top > window.innerHeight) continue
+        u.uQuiet.value[used].set(r.left + r.width / 2, r.top + r.height / 2, r.width / 2, r.height / 2)
+        if (++used === QUIET_MAX) break
+      }
+    }
+    for (let i = used; i < QUIET_MAX; i++) u.uQuiet.value[i].set(-9999, -9999, 0, 0)
+  }
+
   // where each section's middle sits on the page
   function measure() {
+    words = [...document.querySelectorAll(QUIET)]
     for (const name of ['[data-logo]', '[data-mark]', '[data-plane]']) {
       const space = document.querySelector(name).getBoundingClientRect()
       slots[name] = { x: space.left + space.width / 2, y: space.top + window.scrollY + space.height / 2 }
     }
-    anchors = [...document.querySelectorAll('[data-stage]')].map((el) => {
+    // sections hidden on this screen have no height and take no part
+    anchors = [...document.querySelectorAll('[data-stage]')].filter((el) => el.offsetHeight).map((el) => {
       const box = el.getBoundingClientRect()
       // a section taller than the screen counts for its whole length
       const half = Math.min(box.height, window.innerHeight) / 2
@@ -423,6 +463,8 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     yawPitch.x += (goalX - yawPitch.x) * k
     yawPitch.y += (goalY - yawPitch.y) * k
 
+    // the intro's blocks use fat dots, so that they fill in solid
+    u.uSize.value += (dotSize * (stage.dot || 1) - u.uSize.value) * (1 - Math.exp(-dt * 7))
     place(stage)
     rotation(stage, u.uRot.value, time)
     u.uOff.value.fromArray(stage.off)
@@ -446,6 +488,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     halo.position.fromArray(stages.hero.off)
     halo.scale.setScalar(stages.hero.radius * 4 * u.uScale.value)
     u.uAlpha.value = alphaFrom + (alphaTo - alphaFrom) * u.uMix.value
+    hush()
     renderer.render(scene, camera)
 
     onFrame({
@@ -489,7 +532,10 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
   tick()
 
   return {
-    skipIntro: () => endIntro(true),
+    skipIntro: () => {
+      if (loaded) endIntro(true)
+      else skipping = true
+    },
     setGroup: (i) => (group = i),
     reveal: () => (revealed = !revealed),
     launch: () => {

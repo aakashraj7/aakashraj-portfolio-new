@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { profile } from '../content'
+import { setPath } from '../router'
 import Mist from './Mist'
 
 const links = [
@@ -31,8 +32,10 @@ export default function Header() {
         if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.5) current = id
       }
       setActive(current)
+      return current
     }
-    const request = () => (frame ||= requestAnimationFrame(update))
+    // only scrolling rewrites the address: on arrival it says where to go
+    const request = () => (frame ||= requestAnimationFrame(() => setPath(update())))
     update()
     window.addEventListener('scroll', request, { passive: true })
     window.addEventListener('resize', request)
@@ -83,10 +86,10 @@ export default function Header() {
 
   return (
     <>
-      <a className="skip" href="#about">Skip to content</a>
+      <a className="skip" href="/about">Skip to content</a>
 
       <header className={`bar ${scrolled || open ? 'solid-bar' : ''}`}>
-        <a className="brand" href="#top" onClick={() => setOpen(false)}>
+        <a className="brand" href="/" onClick={() => setOpen(false)}>
           <i aria-hidden="true" />
           {profile.name}
         </a>
@@ -96,7 +99,7 @@ export default function Header() {
             <li className="pill" ref={pill} aria-hidden="true" />
             {links.map(([id, label]) => (
               <li key={id}>
-                <a href={`#${id}`} aria-current={active === id ? 'location' : undefined}>
+                <a href={`/${id}`} aria-current={active === id ? 'location' : undefined}>
                   {label}
                 </a>
               </li>
@@ -104,7 +107,7 @@ export default function Header() {
           </ul>
         </nav>
 
-        <a className="button cta" href="#contact">Say hello</a>
+        <a className="button cta" href="/contact">Say hello</a>
 
         <span className="where" aria-hidden="true">{open ? 'Menu' : here}</span>
         <button
@@ -131,7 +134,7 @@ export default function Header() {
         <ol>
           {all.map(([id, label], i) => (
             <li key={id} style={{ '--i': i }}>
-              <a href={`#${id}`} aria-current={active === id ? 'location' : undefined} onClick={() => setOpen(false)}>
+              <a href={`/${id}`} aria-current={active === id ? 'location' : undefined} onClick={() => setOpen(false)}>
                 <small>0{i + 1}</small>
                 {label}
               </a>

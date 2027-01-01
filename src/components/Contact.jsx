@@ -58,7 +58,7 @@ export default function Contact({ onSend }) {
           <li><a href={profile.github} target="_blank" rel="noreferrer">GitHub ↗</a></li>
           <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a></li>
         </ul>
-        <a className="replay" href="?intro">Replay intro</a>
+        <a className="replay" href="/?intro">Replay intro</a>
       </div>
     </section>
   )

@@ -86,6 +86,8 @@ main { position: relative; z-index: 1; }
   .menu li a { font-size: 1.3rem; padding: 0.5rem 0; }
 }
 
+section:focus { outline: none; }
+#projects:focus { outline: none; }
 section {
   min-height: 100svh;
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
@@ -108,6 +110,10 @@ h2 { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.05; letter-spacing: -0.
 :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 .name { align-items: center; justify-content: space-between; text-align: center; touch-action: pan-y; cursor: crosshair; }
+/* the dots are hard to line up with a finger, so touch screens and narrow windows skip it */
+@media (hover: none), (max-width: 900px) {
+  .name { display: none; }
+}
 .name-foot { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; color: var(--dim); }
 .meter { font: 1.1rem 'Space Mono', monospace; color: #fff; }
 
@@ -226,6 +232,7 @@ time { font: 0.75rem/2 'Space Mono', monospace; color: var(--dim); }
 .reach button { font: inherit; color: #fff; background: none; border: 1px solid var(--line); border-radius: 99px; padding: 0.2rem 0.7rem; cursor: pointer; }
 .reach a:hover { text-decoration: underline; }
 .contact .replay { display: inline-block; margin-top: 1rem; }
+.reach a { display: inline-flex; align-items: center; min-height: 2rem; }
 @media (orientation: portrait) {
   .contact { align-items: center; text-align: center; padding-top: 4.5rem; padding-bottom: 4vh; }
   .plane-space { display: block; width: 100%; height: clamp(6rem, 17svh, 14rem); margin-bottom: 0.5rem; }
@@ -244,11 +251,28 @@ time { font: 0.75rem/2 'Space Mono', monospace; color: var(--dim); }
   .composer .button { padding: 0.6rem 0.9rem; }
   .contact .note { min-height: 0; margin: 0.3rem 0; }
   .reach { gap: 0.4rem 1rem; padding-top: 0.6rem; font-size: 0.75rem; }
-  .contact .replay { margin-top: 0.4rem; }
+  .contact .replay { margin-top: 0; }
 }
 
-@keyframes caption { 0%, 100% { opacity: 0; } 20%, 75% { opacity: 1; } }
+.replay { margin-top: 2rem; font: 0.75rem 'Space Mono', monospace; color: var(--dim); text-decoration: underline; }
 
+/* first-visit intro: the page waits, then arrives line by line */
+.bar, .hero > * { transition: opacity 0.8s ease, translate 0.8s ease; }
+.hero > :nth-child(2) { transition-delay: 0.45s; }
+.hero > :nth-child(3) { transition-delay: 0.6s; }
+.hero > :nth-child(4) { transition-delay: 0.75s; }
+.intro .bar, .intro .hero > * { opacity: 0; translate: 0 1.2rem; transition: none; pointer-events: none; }
+.intro main > :not(.hero) { visibility: hidden; }
+.intro-ui { display: none; }
+.intro .intro-ui { display: block; }
+.boot { position: fixed; inset: auto 1rem 17vh; z-index: 4; display: grid; justify-items: center; gap: 0.9rem; font: 0.8rem 'Space Mono', monospace; text-transform: uppercase; letter-spacing: 0.18em; color: var(--dim); }
+.boot p { text-align: center; }
+.boot em { display: inline-block; overflow: hidden; vertical-align: bottom; font-style: normal; width: 0; animation: typing 0.6s steps(4) infinite; }
+.boot i { width: min(16rem, 60vw); height: 2px; background: var(--line); }
+.boot b { display: block; height: 100%; background: #fff; transform-origin: left; transform: scaleX(0); transition: transform 1.2s linear; }
+.boot small { font-size: 0.65rem; }
+@keyframes typing { to { width: 4ch; } }
+.intro-ui button { position: fixed; right: 1rem; bottom: 1rem; z-index: 4; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* phones and tablets held upright: dots on top, card below */
@@ -273,6 +297,13 @@ time { font: 0.75rem/2 'Space Mono', monospace; color: var(--dim); }
 @media (max-width: 420px) {
   dl { grid-template-columns: 1fr; }
   .contact .button.solid { font-size: 0.72rem; }
+}
+/* short upright phones: keep the hero text clear of the sphere */
+@media (orientation: portrait) and (max-height: 620px) {
+  .hero { padding-bottom: 1rem; }
+  .hero .hint { display: none; }
+  .hero .lead { margin-top: 0.6rem; font-size: 0.95rem; }
+  .hero .actions { margin-top: 0.8rem; }
 }
 /* phones held sideways: very little height */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -300,6 +331,7 @@ time { font: 0.75rem/2 'Space Mono', monospace; color: var(--dim); }
   .button, button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
   .brand { padding: 0.6rem 0; }
   .links a { padding-block: 0.65rem; }
+  .reach a, .contact .replay { min-height: 44px; display: inline-flex; align-items: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -350,11 +382,14 @@ h1, h2, .menu li a { word-spacing: -0.25em; }
 .ranges [role='group'] { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ranges button { font: 0.8rem 'Space Mono', monospace; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 0.35rem 0.8rem; cursor: pointer; }
 .ranges button[aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
-.heat-scroll { overflow-x: auto; padding-bottom: 0.4rem; }
-.heat { min-width: 40rem; }
+.heat-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 0.4rem; }
+.heat { position: relative; min-width: 40rem; }
+@media (max-width: 700px) {
+  .heat { min-width: 0; }
+}
 .heat canvas { display: block; width: 100%; cursor: crosshair; }
-.months { position: relative; height: 1.5rem; }
-.months span { position: absolute; top: 0; font: 0.7rem 'Space Mono', monospace; color: var(--dim); white-space: nowrap; }
+.months { position: absolute; inset: 0; pointer-events: none; }
+.months span { position: absolute; font: 0.7rem 'Space Mono', monospace; color: var(--dim); white-space: nowrap; }
 .legend i { aspect-ratio: 1; border-radius: 50%; background: #fff; }
 .legend i[data-level='0'] { opacity: 0.13; }
 .legend i[data-level='1'] { opacity: 0.4; }
@@ -374,6 +409,13 @@ h1, h2, .menu li a { word-spacing: -0.25em; }
 }
 @media (max-width: 700px) {
   .github .figures { grid-template-columns: repeat(3, 1fr); }
+}
+/* phones: the year buttons stay on one line */
+@media (max-width: 600px) {
+  .ranges [role='group'] { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ranges button { flex: 1 0 auto; padding-inline: 0.6rem; white-space: nowrap; }
+  .reach { justify-content: center; }
+  .reach li:first-child { flex-basis: 100%; justify-content: center; }
 }
 @media (max-width: 420px) {
   .github .figures { grid-template-columns: repeat(2, 1fr); }

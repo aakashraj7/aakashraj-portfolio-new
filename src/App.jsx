@@ -5,8 +5,9 @@ import Contact from './components/Contact'
 import GitHub from './components/GitHub'
 import Journey from './components/Journey'
 import { createDots } from './dots/engine'
-import clubLogo from './assets/club-logo.png'
+import { openedAtStart, startRouter } from './router'
 import { about, profile, projects, skills } from './content'
+import { loadResources } from './resources'
 
 const External = ({ href, children }) => (
   <a className="button" href={href} target="_blank" rel="noreferrer">
@@ -18,13 +19,11 @@ const External = ({ href, children }) => (
 const playIntro =
   !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
   (new URLSearchParams(window.location.search).has('intro') ||
-    (!window.location.hash && !sessionStorage.getItem('intro-seen')))
+    (openedAtStart && !sessionStorage.getItem('intro-seen')))
 if (playIntro) {
   window.history.scrollRestoration = 'manual'
   document.documentElement.classList.add('intro')
 }
-
-const touch = window.matchMedia('(hover: none)').matches
 
 const finishIntro = () => {
   document.documentElement.classList.remove('intro')
@@ -35,24 +34,43 @@ export default function App() {
   const host = useRef(null)
   const dots = useRef(null)
   const meter = useRef(null)
+  const caption = useRef(null)
+  const progress = useRef(null)
+  const percent = useRef(null)
   const [shown, setShown] = useState(false)
   const [group, setGroup] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    // shapes are drawn with the web font, so wait for it (but never for long)
-    const fonts = document.fonts.load('700 100px "Space Grotesk"').catch(() => {})
-    const logo = new Image()
-    logo.src = clubLogo
-    const ready = Promise.all([fonts, logo.decode().catch(() => {})])
-    Promise.race([ready, new Promise((r) => setTimeout(r, 2500))]).then(() => {
+    // the bar shows what has really loaded, and never runs ahead of the animation
+    let loaded = 0
+    let played = 0
+    const paint = () => {
+      const done = Math.min(loaded, played)
+      progress.current.style.transform = `scaleX(${done})`
+      percent.current.textContent = `${Math.round(done * 100)}% loaded`
+    }
+    const resources = loadResources((fraction) => {
+      loaded = fraction
+      paint()
+    })
+    resources.essential.then(() => {
       if (cancelled) return
       try {
         if (playIntro) window.scrollTo(0, 0)
         dots.current = createDots(host.current, {
           intro: playIntro,
-          logo,
-          onIntroEnd: finishIntro,
+          logo: resources.logo,
+          ready: resources.all,
+          onIntroStep(text, done) {
+            caption.current.textContent = text
+            played = Math.max(played, done) // the shapes may repeat while loading
+            paint()
+          },
+          onIntroEnd() {
+            percent.current.textContent = '100% loaded'
+            finishIntro()
+          },
           onFrame({ alignment }) {
             if (meter.current) {
               const text = alignment === 100 ? 'Found it.' : `${alignment}% aligned`
@@ -78,6 +96,8 @@ export default function App() {
     dots.current?.setGroup(group)
   }, [group])
 
+  useEffect(() => startRouter(), [])
+
   // Any attempt to scroll, tap or type skips the intro.
   useEffect(() => {
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
@@ -91,11 +111,12 @@ export default function App() {
       <div className="stage" ref={host} aria-hidden="true" />
 
       <div className="intro-ui">
-        <p aria-hidden="true">
-          <span>It starts with one dot.</span>
-          <span>Then thousands.</span>
-        </p>
-        <button>Skip intro</button>
+        <div className="boot" aria-hidden="true">
+          <p><span ref={caption}>Waking up</span><em>...</em></p>
+          <i><b ref={progress} /></i>
+          <small ref={percent}>0% loaded</small>
+        </div>
+        <button>Skip animation</button>
       </div>
 
       <Header />
@@ -106,25 +127,8 @@ export default function App() {
           <h1>{profile.name}</h1>
           <p className="lead">{profile.intro}</p>
           <div className="actions">
-            <a className="button solid" href="#projects">Skip to projects</a>
-            <span className="hint">or scroll, and look again ↓</span>
-          </div>
-        </section>
-
-        <section className="name" data-stage="name">
-          <h2 className="sr-only">{profile.name}</h2>
-          <p className="eyebrow">Something is hiding in these dots</p>
-          <div className="name-foot">
-            <p>{touch ? 'Drag sideways' : 'Move your pointer'} until it makes sense.</p>
-            <p className="meter" ref={meter}>0% aligned</p>
-            <button
-              onClick={() => {
-                dots.current?.reveal()
-                setShown(!shown)
-              }}
-            >
-              {shown ? 'Hide it again' : 'Show me'}
-            </button>
+            <a className="button solid" href="/projects">Skip to projects</a>
+            <span className="hint">or scroll down ↓</span>
           </div>
         </section>
 
@@ -200,6 +204,24 @@ export default function App() {
         <Journey />
 
         <Contact onSend={() => dots.current?.launch()} />
+
+        {/* a closing puzzle for mouse users; phones leave it out (see .name in the styles) */}
+        <section className="name" data-stage="name">
+          <h2 className="sr-only">{profile.name}</h2>
+          <p className="eyebrow">Something is hiding in these dots</p>
+          <div className="name-foot">
+            <p>Move your pointer until it makes sense.</p>
+            <p className="meter" ref={meter}>0% aligned</p>
+            <button
+              onClick={() => {
+                dots.current?.reveal()
+                setShown(!shown)
+              }}
+            >
+              {shown ? 'Hide it again' : 'Show me'}
+            </button>
+          </div>
+        </section>
       </main>
     </>
   )
