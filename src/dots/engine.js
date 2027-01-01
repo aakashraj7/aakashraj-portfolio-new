@@ -79,7 +79,8 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   host.appendChild(renderer.domElement)
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const N = window.innerWidth < 800 ? 7000 : 18000
+  // fewer dots on phones, whichever way they are held
+  const N = Math.min(window.innerWidth, window.innerHeight) < 600 ? 7000 : 18000
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
   camera.position.z = CAM_Z
@@ -133,18 +134,22 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   let revealed = false
 
   function layout() {
-    const w = window.innerWidth
-    const h = window.innerHeight
-    renderer.setSize(w, h)
+    // the host is as tall as the screen with the phone's toolbar hidden
+    const w = host.clientWidth
+    const h = host.clientHeight
+    renderer.setSize(w, h, false)
+    // dots grow together with the text on large screens
+    const textScale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 17
+    u.uSize.value = 2 * dpr * Math.max(1, textScale)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     u.uAspect.value = w / h
     const vh = 2 * CAM_Z * Math.tan((25 * Math.PI) / 180)
     const vw = vh * camera.aspect
     const wide = camera.aspect > 1
-    const side = wide ? [vw * 0.23, 0, 0] : [0, vh * 0.22, 0]
+    const side = wide ? [vw * 0.23, 0, 0] : [0, vh * 0.24, 0]
     const left = [-side[0], side[1], 0]
-    const size = wide ? Math.min(vh * 0.62, vw * 0.4) : Math.min(vw * 0.75, vh * 0.36)
+    const size = wide ? Math.min(vh * 0.62, vw * 0.4) : Math.min(vw * 0.72, vh * 0.3)
     const r = size * 0.55
     const names = ['leaf', 'bolt', 'wave', 'question']
     stages = {
@@ -341,14 +346,16 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
         v.applyMatrix3(m)
         const depth = v.z
         v.add(new THREE.Vector3().fromArray(stage.off)).project(camera)
-        return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight, front: depth > 0 }
+        return { x: ((v.x + 1) / 2) * host.clientWidth, y: ((1 - v.y) / 2) * host.clientHeight, front: depth > 0 }
       }),
     })
   }
 
   const move = (e) => {
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1
-    pointer.y = 1 - (e.clientY / window.innerHeight) * 2
+    // A finger dragging up or down scrolls the page, so on touch screens only the
+    // sideways position counts towards solving the hidden name.
+    pointer.y = e.pointerType === 'touch' ? SWEET.y : 1 - (e.clientY / window.innerHeight) * 2
     if (e.pointerType === 'mouse') u.uPointer.value.set(pointer.x, pointer.y)
     if (drag.down) {
       drag.x += (e.clientX - drag.lastX) * 0.008
@@ -377,7 +384,8 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   const resize = () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      if (window.innerWidth === width && window.innerWidth < 800) return
+      // touch screens change height as the toolbar slides; that needs no rebuild
+      if (window.innerWidth === width && window.matchMedia('(pointer: coarse)').matches) return
       width = window.innerWidth
       layout()
     }, 200)

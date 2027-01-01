@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Header from './components/Header'
 import MotionWord from './components/MotionWord'
 import { createDots } from './dots/engine'
 import { about, certificates, journey, profile, projects, skills } from './content'
@@ -18,6 +19,8 @@ if (playIntro) {
   window.history.scrollRestoration = 'manual'
   document.documentElement.classList.add('intro')
 }
+
+const touch = window.matchMedia('(hover: none)').matches
 
 const finishIntro = () => {
   document.documentElement.classList.remove('intro')
@@ -99,14 +102,7 @@ export default function App() {
         <button>Skip intro</button>
       </div>
 
-      <header className="bar">
-        <a href="#top">● {profile.name}</a>
-        <nav>
-          <a href="#projects">Projects</a>
-          <a href="#journey">Journey</a>
-          <a href="#contact">Contact</a>
-        </nav>
-      </header>
+      <Header />
 
       <div className={`labels ${skillsVisible ? 'on' : ''}`} aria-hidden="true">
         {skills.map((s, i) => (
@@ -137,7 +133,7 @@ export default function App() {
           <h2 className="sr-only">{profile.name}</h2>
           <p className="eyebrow">Something is hiding in these dots</p>
           <div className="name-foot">
-            <p>Move your pointer (or drag) until it makes sense.</p>
+            <p>{touch ? 'Drag sideways' : 'Move your pointer'} until it makes sense.</p>
             <p className="meter" ref={meter}>0% aligned</p>
             <button
               onClick={() => {
@@ -150,7 +146,7 @@ export default function App() {
           </div>
         </section>
 
-        <section className="about" data-stage="about">
+        <section className="about" data-stage="about" id="about">
           <div>
             <p className="eyebrow">About</p>
             <h2>I like turning problems into working products.</h2>
@@ -167,7 +163,7 @@ export default function App() {
           <MotionWord word="BUILDER" />
         </section>
 
-        <section className="skills" data-stage="skills" ref={skillsRef}>
+        <section className="skills" data-stage="skills" id="skills" ref={skillsRef}>
           <div className="panel">
             <p className="eyebrow">Skills</p>
             <h2>Spin the globe.</h2>
