@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
 import ClubCard from './components/ClubCard'
+import Contact from './components/Contact'
 import GitHub from './components/GitHub'
 import Journey from './components/Journey'
 import { createDots } from './dots/engine'
@@ -198,16 +199,7 @@ export default function App() {
 
         <Journey />
 
-        <section className="contact" data-stage="contact" id="contact">
-          <h2>Say hello.</h2>
-          <p>Thousands of dots, back to one. The next one could be yours.</p>
-          <div className="actions">
-            <a className="button solid" href={`mailto:${profile.email}`}>{profile.email}</a>
-            <External href={profile.github}>GitHub</External>
-            <External href={profile.linkedin}>LinkedIn</External>
-          </div>
-          <a className="replay" href="?intro">Replay intro</a>
-        </section>
+        <Contact onSend={() => dots.current?.launch()} />
       </main>
     </>
   )

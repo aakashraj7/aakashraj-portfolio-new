@@ -206,24 +206,47 @@ dt { font: 0.7rem 'Space Mono', monospace; color: var(--dim); }
 }
 time { font: 0.75rem/2 'Space Mono', monospace; color: var(--dim); }
 
-.contact { align-items: center; justify-content: flex-end; text-align: center; padding-bottom: 8vh; }
-.contact .actions { justify-content: center; }
+/* words and message box on one side, the paper plane on the other */
+.contact { align-items: flex-start; }
+.contact-body { width: min(100%, 34rem); }
+.plane-space { display: none; }
+.contact h2 { font-size: clamp(3rem, min(11svh, 8vw), 6.5rem); margin: 0 0 0.4rem; }
+.contact .lead { margin: 0 0 1.2rem; }
+.starters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.7rem; }
+.starters button { font: 0.75rem 'Space Mono', monospace; color: var(--dim); background: #000a; border: 1px solid var(--line); border-radius: 99px; padding: 0.4rem 0.8rem; cursor: pointer; }
+.starters button:hover { color: #fff; border-color: #fff; }
+.starters button[aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
+.composer { display: grid; justify-items: end; gap: 0.5rem; padding: 0.9rem; background: #0b0b0b; border: 1px solid var(--line); border-radius: 1.2rem; transition: border-color 0.3s; }
+.composer:focus-within { border-color: #fff; }
+.composer textarea { width: 100%; resize: none; font: inherit; color: #fff; background: none; border: 0; outline: 0; padding: 0.2rem 0.3rem; }
+.composer .button { cursor: pointer; }
+.contact .note { min-height: 1.4rem; margin: 0.5rem 0; font-size: 0.82rem; color: var(--dim); }
+.reach { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; padding-top: 0.9rem; border-top: 1px solid var(--line); font: 0.82rem 'Space Mono', monospace; }
+.reach li { display: flex; align-items: center; gap: 0.6rem; overflow-wrap: anywhere; }
+.reach button { font: inherit; color: #fff; background: none; border: 1px solid var(--line); border-radius: 99px; padding: 0.2rem 0.7rem; cursor: pointer; }
+.reach a:hover { text-decoration: underline; }
+.contact .replay { display: inline-block; margin-top: 1rem; }
+@media (orientation: portrait) {
+  .contact { align-items: center; text-align: center; padding-top: 4.5rem; padding-bottom: 4vh; }
+  .plane-space { display: block; width: 100%; height: clamp(6rem, 17svh, 14rem); margin-bottom: 0.5rem; }
+  .starters, .reach { justify-content: center; }
+  .composer textarea { text-align: left; }
+}
+/* phones: one swipeable row of starters and a tighter box, so the plane stays in view */
+@media (orientation: portrait) and (max-width: 600px) {
+  .contact { padding-top: 4rem; padding-bottom: 1rem; }
+  .contact h2 { font-size: 2.5rem; }
+  .contact .lead { margin-bottom: 0.7rem; font-size: 0.9rem; }
+  .starters { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .starters button { flex: none; }
+  .composer { grid-template-columns: 1fr auto; align-items: end; padding: 0.6rem; }
+  .composer textarea { height: 3.4rem; }
+  .composer .button { padding: 0.6rem 0.9rem; }
+  .contact .note { min-height: 0; margin: 0.3rem 0; }
+  .reach { gap: 0.4rem 1rem; padding-top: 0.6rem; font-size: 0.75rem; }
+  .contact .replay { margin-top: 0.4rem; }
+}
 
-.replay { margin-top: 2rem; font: 0.75rem 'Space Mono', monospace; color: var(--dim); text-decoration: underline; }
-
-/* first-visit intro: the page waits, then arrives line by line */
-.bar, .hero > * { transition: opacity 0.8s ease, translate 0.8s ease; }
-.hero > :nth-child(2) { transition-delay: 0.45s; }
-.hero > :nth-child(3) { transition-delay: 0.6s; }
-.hero > :nth-child(4) { transition-delay: 0.75s; }
-.intro .bar, .intro .hero > * { opacity: 0; translate: 0 1.2rem; transition: none; pointer-events: none; }
-.intro main > :not(.hero) { visibility: hidden; }
-.intro-ui { display: none; }
-.intro .intro-ui { display: block; }
-.intro-ui p { position: fixed; inset: auto 1rem 18vh; z-index: 4; display: grid; text-align: center; font: 0.8rem 'Space Mono', monospace; letter-spacing: 0.15em; color: var(--dim); }
-.intro-ui span { grid-area: 1 / 1; opacity: 0; animation: caption 1.4s ease 0.2s both; }
-.intro-ui span + span { animation-delay: 1.7s; }
-.intro-ui button { position: fixed; right: 1rem; bottom: 1rem; z-index: 4; }
 @keyframes caption { 0%, 100% { opacity: 0; } 20%, 75% { opacity: 1; } }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

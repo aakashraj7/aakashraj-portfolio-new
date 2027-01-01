@@ -268,11 +268,41 @@ export const tunnel = (n) =>
     return [Math.cos(a) * r, Math.sin(a) * r, -24 + ring + rand(0.06)]
   })
 
-export const oneDot = (n) =>
-  build(n, (i) => {
-    const y = rand()
-    const a = Math.random() * Math.PI * 2
-    const k = Math.sqrt(1 - y * y)
-    const r = i % 6 === 0 ? 1.7 + rand(0.04) : 0.35 * Math.cbrt(Math.random())
-    return [Math.cos(a) * k * r, y * r, Math.sin(a) * k * r]
+// A paper plane heading up and to the right, with a dotted trail behind it:
+// a message on its way. Edges are dense so the folds read clearly.
+export function paperPlane(n, size) {
+  const nose = [1, 0.65, 0]
+  const left = [-1, 0.22, -0.15]
+  const fold = [-0.28, -0.08, 0.05]
+  const keel = [-0.12, -0.68, -0.05]
+  const right = [0.42, -0.62, 0.3]
+  const inner = [0.08, -0.34, 0.05]
+  const edges = [[nose, left], [left, fold], [fold, nose], [nose, right], [right, inner], [fold, keel], [keel, inner], [inner, nose]]
+  // wings, with the share of dots each gets: the difference shows the fold
+  const faces = [[nose, left, fold, 0.2], [nose, fold, right, 0.4], [fold, keel, inner, 0.03]]
+  // the trail curves in from the lower left
+  const trail = [[-1.5, -1.05], [-0.55, -1.15], [-0.75, -0.4], [-0.5, -0.22]]
+  const bezier = (t, k) =>
+    (1 - t) ** 3 * trail[0][k] + 3 * (1 - t) ** 2 * t * trail[1][k] + 3 * (1 - t) * t * t * trail[2][k] + t ** 3 * trail[3][k]
+
+  return build(n, () => {
+    let pick = Math.random()
+    let p
+    if (pick < 0.07) {
+      const t = (Math.floor(Math.random() * 9) + Math.random() * 0.5) / 9
+      p = [bezier(t, 0), bezier(t, 1), 0]
+    } else if (pick < 0.44) {
+      const [a, b] = edges[(Math.random() * edges.length) | 0]
+      const t = Math.random()
+      p = a.map((v, k) => v + (b[k] - v) * t)
+    } else {
+      pick = Math.random() * 0.63
+      const [a, b, c] = faces.find((f) => (pick -= f[3]) <= 0) || faces[1]
+      let u = Math.random()
+      let v = Math.random()
+      if (u + v > 1) [u, v] = [1 - u, 1 - v]
+      p = a.map((q, k) => q + (b[k] - q) * u + (c[k] - q) * v)
+    }
+    return p.map((q) => q * size + rand(0.008))
   })
+}

@@ -149,6 +149,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
   const pointer = { x: 0, y: 0 }
   let group = 0 // which skill group is picked
   let revealed = false
+  let launchedAt = -10
 
   function layout() {
     // the host is as tall as the screen with the phone's toolbar hidden
@@ -183,7 +184,14 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
       // quiet dust behind the heatmap, so the figures stay easy to read
       github: { pos: shapes.field(N, vw * 0.8, vh * 0.8), off: [0, 0, 0], alpha: 0.14 },
       journey: { pos: shapes.tunnel(N), off: [0, 0, 0], flow: reduced ? 0 : 1, alpha: 0.5 },
-      contact: { pos: shapes.oneDot(N), off: wide ? [0, 1.6, 0] : [0, 2, 0], spin: 0.3, alpha: 0.9 },
+      // beside the words on wide screens; tall screens leave it a space of its own (below)
+      contact: {
+        pos: shapes.paperPlane(N, Math.min(vh * 0.27, vw * 0.16)),
+        off: [vw * 0.25, 0.1, 0],
+        sway: true,
+        alive: true,
+        alpha: 0.5,
+      },
     }
     names.forEach((name, i) => {
       stages[name] = { pos: shapes.icon(N, name, size), off: i % 2 && wide ? left : side, sway: true, alpha: 0.85 }
@@ -200,6 +208,17 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     const mark = document.querySelector('[data-mark]').getBoundingClientRect()
     if (mark.width)
       stages.github = { pos: shapes.githubMark(N, (mark.width * vh) / h), off: [0, 0, 0], follow: '[data-mark]', alpha: 0.35 }
+    const space = document.querySelector('[data-plane]').getBoundingClientRect()
+    if (space.height) {
+      const size = Math.min((space.height * vh) / h / 1.95, vw * 0.34)
+      Object.assign(stages.contact, {
+        pos: shapes.paperPlane(N, size),
+        off: [0, 0, 0],
+        follow: '[data-plane]',
+        // the plane and its trail are not centred on their own origin
+        nudge: [size * 0.25, size * 0.3],
+      })
+    }
     SKILL_ICONS.forEach((name, i) => {
       stages[`skill${i}`] = { pos: shapes.icon(N, name, size), off: side, sway: true, alpha: 0.85 }
     })
@@ -341,13 +360,13 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     if (!stage.follow) return
     const unit = 9.326 / host.clientHeight
     const slot = slots[stage.follow]
-    stage.off[0] = (slot.x - host.clientWidth / 2) * unit
-    stage.off[1] = (host.clientHeight / 2 - (slot.y - window.scrollY)) * unit
+    stage.off[0] = (slot.x - host.clientWidth / 2) * unit + (stage.nudge?.[0] || 0)
+    stage.off[1] = (host.clientHeight / 2 - (slot.y - window.scrollY)) * unit + (stage.nudge?.[1] || 0)
   }
 
   // where each section's middle sits on the page
   function measure() {
-    for (const name of ['[data-logo]', '[data-mark]']) {
+    for (const name of ['[data-logo]', '[data-mark]', '[data-plane]']) {
       const space = document.querySelector(name).getBoundingClientRect()
       slots[name] = { x: space.left + space.width / 2, y: space.top + window.scrollY + space.height / 2 }
     }
@@ -407,11 +426,18 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     place(stage)
     rotation(stage, u.uRot.value, time)
     u.uOff.value.fromArray(stage.off)
+    // after Send: out past the top right corner, then back in from the lower left
+    const flight = time - launchedAt
+    if (active === 'contact' && flight < 2.2) {
+      const away = flight < 1.1 ? (flight / 1.1) ** 3 : -((1 - (flight - 1.1) / 1.1) ** 3)
+      u.uOff.value.x += away * 14
+      u.uOff.value.y += away * 8
+    }
     u.uFlow.value = stage.flow || 0
     u.uBlaze.value = stage.blaze ? 1 : 0
     if (stage.radius) u.uRadius.value = stage.radius
     u.uBlazeTime.value = reduced ? 0 : time
-    u.uAlive.value = stage.follow && !reduced ? 1 : 0
+    u.uAlive.value = (stage.follow || stage.alive) && !reduced ? 1 : 0
 
     // the glow rises as the sphere forms and dies away when the dots leave
     const glow = stage.blaze ? u.uMix.value ** 2 : 0
@@ -466,6 +492,9 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
     skipIntro: () => endIntro(true),
     setGroup: (i) => (group = i),
     reveal: () => (revealed = !revealed),
+    launch: () => {
+      if (!reduced) launchedAt = u.uTime.value
+    },
     destroy() {
       cancelAnimationFrame(raf)
       clearTimeout(timer)
