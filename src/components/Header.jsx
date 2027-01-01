@@ -6,6 +6,7 @@ const links = [
   ['about', 'About'],
   ['skills', 'Skills'],
   ['projects', 'Projects'],
+  ['github', 'GitHub'],
   ['journey', 'Journey'],
 ]
 const all = [...links, ['contact', 'Contact']]

@@ -180,6 +180,8 @@ export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
         alpha: 0.9,
       },
       name: { pos: shapes.hiddenName(N, 'AAKASHRAJ', vw * 0.86, CAM_Z), off: [0, 0, 0], illusion: true, alpha: 0.9 },
+      // quiet dust behind the heatmap, so the figures stay easy to read
+      github: { pos: shapes.field(N, vw * 0.8, vh * 0.8), off: [0, 0, 0], alpha: 0.14 },
       journey: { pos: shapes.tunnel(N), off: [0, 0, 0], flow: reduced ? 0 : 1, alpha: 0.5 },
       contact: { pos: shapes.oneDot(N), off: wide ? [0, 1.6, 0] : [0, 2, 0], spin: 0.3, alpha: 0.9 },
     }

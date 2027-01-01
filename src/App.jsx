@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
 import ClubCard from './components/ClubCard'
+import GitHub from './components/GitHub'
 import { createDots } from './dots/engine'
 import clubLogo from './assets/club-logo.png'
 import { about, certificates, journey, profile, projects, skills } from './content'
@@ -191,6 +192,8 @@ export default function App() {
             </section>
           ))}
         </div>
+
+        <GitHub />
 
         <section className="journey" data-stage="journey" id="journey">
           <div className="panel">

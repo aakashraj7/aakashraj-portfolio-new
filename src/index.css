@@ -266,3 +266,43 @@ h1, h2, .menu li a { word-spacing: -0.25em; }
 @media (min-width: 421px) {
   dd { white-space: nowrap; }
 }
+
+/* GitHub section */
+.github { display: grid; place-items: center; }
+.github > .panel { width: 100%; max-width: 64rem; min-width: 0; }
+.github-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; justify-content: space-between; }
+.github-head h2 { margin-bottom: 0; }
+.github .figures { grid-template-columns: repeat(6, 1fr); margin-top: 1.6rem; }
+.ranges { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: space-between; margin: 1.6rem 0 1rem; }
+.ranges p { margin: 0; }
+.ranges [role='group'] { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ranges button { font: 0.8rem 'Space Mono', monospace; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 0.35rem 0.8rem; cursor: pointer; }
+.ranges button[aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
+.heat-scroll { overflow-x: auto; padding-bottom: 0.4rem; }
+.heat { min-width: 40rem; }
+.heat canvas { display: block; width: 100%; cursor: crosshair; }
+.months { position: relative; height: 1.5rem; }
+.months span { position: absolute; top: 0; font: 0.7rem 'Space Mono', monospace; color: var(--dim); white-space: nowrap; }
+.legend i { aspect-ratio: 1; border-radius: 50%; background: #fff; }
+.legend i[data-level='0'] { opacity: 0.13; }
+.legend i[data-level='1'] { opacity: 0.4; }
+.legend i[data-level='2'] { opacity: 0.6; }
+.legend i[data-level='3'] { opacity: 0.8; }
+.legend i[data-level='4'] { box-shadow: 0 0 6px #fff8; }
+.figures > div { opacity: 0; transform: translateY(14px); transition: opacity 0.6s, transform 0.6s; transition-delay: calc(var(--i) * 90ms); }
+.figures.seen > div { opacity: 1; transform: none; }
+.github dd { font-variant-numeric: tabular-nums; }
+.heat-foot { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; margin-top: 0.6rem; font-size: 0.85rem; color: var(--dim); }
+.heat-foot p { margin: 0; }
+.legend { display: flex; align-items: center; gap: 4px; }
+.legend i { width: 0.65rem; }
+.github .updated { margin: 1rem 0 0; font: 0.75rem 'Space Mono', monospace; color: var(--dim); }
+@media (prefers-reduced-motion: reduce) {
+  .figures > div { transition: none; }
+}
+@media (max-width: 700px) {
+  .github .figures { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 420px) {
+  .github .figures { grid-template-columns: repeat(2, 1fr); }
+}
