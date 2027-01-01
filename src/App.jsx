@@ -9,6 +9,21 @@ const External = ({ href, children }) => (
   </a>
 )
 
+// The intro plays on the first visit in a tab. Add ?intro to the address to see it again.
+const playIntro =
+  !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+  (new URLSearchParams(window.location.search).has('intro') ||
+    (!window.location.hash && !sessionStorage.getItem('intro-seen')))
+if (playIntro) {
+  window.history.scrollRestoration = 'manual'
+  document.documentElement.classList.add('intro')
+}
+
+const finishIntro = () => {
+  document.documentElement.classList.remove('intro')
+  sessionStorage.setItem('intro-seen', '1')
+}
+
 export default function App() {
   const host = useRef(null)
   const dots = useRef(null)
@@ -24,7 +39,10 @@ export default function App() {
     Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() => {
       if (cancelled) return
       try {
+        if (playIntro) window.scrollTo(0, 0)
         dots.current = createDots(host.current, {
+          intro: playIntro,
+          onIntroEnd: finishIntro,
           onFrame({ alignment, labels: positions }) {
             if (meter.current) {
               const text = alignment === 100 ? 'Found it.' : `${alignment}% aligned`
@@ -42,6 +60,7 @@ export default function App() {
         // No WebGL: the page still reads normally without the dots.
         console.warn('Dots disabled:', error)
         document.documentElement.classList.add('no-dots')
+        finishIntro()
       }
     })
     return () => {
@@ -49,6 +68,14 @@ export default function App() {
       dots.current?.destroy()
       dots.current = null
     }
+  }, [])
+
+  // Any attempt to scroll, tap or type skips the intro.
+  useEffect(() => {
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    const skip = () => dots.current?.skipIntro()
+    events.forEach((e) => window.addEventListener(e, skip, { passive: true }))
+    return () => events.forEach((e) => window.removeEventListener(e, skip))
   }, [])
 
   // Show skill labels only while the skills section is on screen.
@@ -63,6 +90,14 @@ export default function App() {
   return (
     <>
       <div className="stage" ref={host} aria-hidden="true" />
+
+      <div className="intro-ui">
+        <p aria-hidden="true">
+          <span>It starts with one dot.</span>
+          <span>Then thousands.</span>
+        </p>
+        <button>Skip intro</button>
+      </div>
 
       <header className="bar">
         <a href="#top">● {profile.name}</a>
@@ -196,6 +231,7 @@ export default function App() {
             <External href={profile.github}>GitHub</External>
             <External href={profile.linkedin}>LinkedIn</External>
           </div>
+          <a className="replay" href="?intro">Replay intro</a>
         </section>
       </main>
     </>

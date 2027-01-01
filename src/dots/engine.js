@@ -12,31 +12,37 @@ export const CLUSTER_CENTRES = [
   [-0.55, -0.55, -0.6],
 ]
 
+// A dot waits for its delay, then travels for this share of the whole move.
+const TRAVEL = 0.6
+const TWIST = 0.55
+const LIFT = 1.1
+
 const vertexShader = /* glsl */ `
   attribute vec3 aFrom;
   attribute vec3 aTo;
   attribute float aSeed;
-  uniform float uMix, uTime, uIntro, uSize, uFlowA, uFlowB, uAspect, uRipple;
-  uniform mat3 uRotA, uRotB;
-  uniform vec3 uOffA, uOffB;
+  attribute float aDelay;
+  uniform float uMix, uTime, uScale, uSize, uFlow, uAspect, uRipple;
+  uniform mat3 uRot;
+  uniform vec3 uOff;
   uniform vec2 uPointer, uClick;
   varying float vAlpha;
 
-  vec3 flow(vec3 p, float on) {
-    if (on > 0.5) p.z = mod(p.z + 24.0 + uTime * 3.0, 26.0) - 18.0;
-    return p;
-  }
-
   void main() {
-    // each dot leaves at a slightly different moment
-    float t = smoothstep(aSeed * 0.35, 0.65 + aSeed * 0.35, uMix);
-    vec3 a = uRotA * flow(aFrom, uFlowA) + uOffA;
-    vec3 b = uRotB * flow(aTo, uFlowB) + uOffB;
-    vec3 p = mix(a, b, t);
-    // swirl while travelling
-    float s = sin(t * 3.14159);
-    p.xy += vec2(sin(aSeed * 40.0 + uTime), cos(aSeed * 60.0 + uTime)) * s * 0.7;
-    p *= uIntro;
+    float t = clamp((uMix - aDelay) / ${TRAVEL.toFixed(2)}, 0.0, 1.0);
+    t = t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
+
+    vec3 target = aTo;
+    if (uFlow > 0.5) target.z = mod(target.z + 24.0 + uTime * 3.0, 26.0) - 18.0;
+    target = uRot * target + uOff;
+
+    // all dots curve the same way, so a change reads as one flowing movement
+    vec3 p = mix(aFrom, target, t);
+    float s = sin(t * 3.14159265);
+    float a = s * ${TWIST.toFixed(2)};
+    p.xy = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
+    p.z += s * ${LIFT.toFixed(2)} * aSeed;
+    p *= uScale;
 
     vec4 clip = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     // push dots away from the pointer, and let clicks send a ring outwards
@@ -66,12 +72,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
-}
-
-export function createDots(host, { onFrame }) {
+export function createDots(host, { onFrame, intro, onIntroEnd }) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   const dpr = Math.min(window.devicePixelRatio, 2)
   renderer.setPixelRatio(dpr)
@@ -88,22 +89,21 @@ export function createDots(host, { onFrame }) {
   geo.setAttribute('position', attr())
   geo.setAttribute('aFrom', attr())
   geo.setAttribute('aTo', attr())
-  geo.setAttribute('aSeed', new THREE.BufferAttribute(Float32Array.from({ length: N }, Math.random), 1))
+  const seeds = Float32Array.from({ length: N }, Math.random)
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
+  geo.setAttribute('aDelay', new THREE.BufferAttribute(new Float32Array(N), 1))
 
   const u = {
-    uMix: { value: 0 },
+    uMix: { value: 1 },
     uTime: { value: 0 },
-    uIntro: { value: reduced ? 1 : 0 },
+    uScale: { value: 1 },
     uSize: { value: 2 * dpr },
     uAlpha: { value: 1 },
-    uFlowA: { value: 0 },
-    uFlowB: { value: 0 },
+    uFlow: { value: 0 },
     uAspect: { value: 1 },
     uRipple: { value: 1 },
-    uRotA: { value: new THREE.Matrix3() },
-    uRotB: { value: new THREE.Matrix3() },
-    uOffA: { value: new THREE.Vector3() },
-    uOffB: { value: new THREE.Vector3() },
+    uRot: { value: new THREE.Matrix3() },
+    uOff: { value: new THREE.Vector3() },
     uPointer: { value: new THREE.Vector2(9, 9) },
     uClick: { value: new THREE.Vector2(9, 9) },
   }
@@ -121,7 +121,13 @@ export function createDots(host, { onFrame }) {
 
   let stages = {}
   let anchors = []
-  let current = [null, null]
+  let active = null // name of the shape the dots are heading to
+  let duration = 1.5
+  let alphaFrom = 0.9
+  let alphaTo = 0.9
+  let candidate = null
+  let candidateFor = 0
+  let introTime = intro && !reduced ? 0 : -1
   const pointer = { x: 0, y: 0 }
   const drag = { x: 0, y: 0, down: false, lastX: 0, lastY: 0 }
   let revealed = false
@@ -152,8 +158,114 @@ export function createDots(host, { onFrame }) {
     names.forEach((name, i) => {
       stages[name] = { pos: shapes.icon(N, name, size), off: i % 2 && wide ? left : side, sway: true, alpha: 0.85 }
     })
+    const wordWidth = Math.min(vw * 0.8, vh * 1.5)
+    stages.spark = { pos: shapes.sphere(N, 0.07), off: [0, 0, 0], alpha: 1 }
+    stages.burst = { pos: shapes.field(N, vw * 0.75, vh * 0.7), off: [0, 0, 0], alpha: 0.9 }
+    stages.hello = { pos: shapes.word(N, 'HELLO.', wordWidth), off: [0, 0, 0], alpha: 1 }
+    for (const stage of Object.values(stages)) stage.pos = shapes.ordered(stage.pos, CAM_Z)
+    stages.skills.radius = r * 0.82
+
     measure()
-    current = [null, null]
+    // after a resize, show the new shape straight away
+    if (active) {
+      geo.attributes.aTo.array.set(stages[active].pos)
+      geo.attributes.aTo.needsUpdate = true
+      u.uMix.value = 1
+    }
+  }
+
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+  const v = new THREE.Vector3()
+
+  // Start moving to another shape from wherever the dots are right now, so that a
+  // change can be interrupted at any moment without a jump.
+  function morph(name, seconds, sweep = 'down') {
+    const from = geo.attributes.aFrom.array
+    const to = geo.attributes.aTo.array
+    const delay = geo.attributes.aDelay.array
+    if (active) {
+      const flowing = u.uFlow.value > 0.5
+      for (let i = 0; i < N; i++) {
+        const j = i * 3
+        const t = ease(Math.min(1, Math.max(0, (u.uMix.value - delay[i]) / TRAVEL)))
+        v.set(to[j], to[j + 1], to[j + 2])
+        if (flowing) v.z = ((((v.z + 24 + u.uTime.value * 3) % 26) + 26) % 26) - 18
+        v.applyMatrix3(u.uRot.value).add(u.uOff.value)
+        const x = from[j] + (v.x - from[j]) * t
+        const y = from[j + 1] + (v.y - from[j + 1]) * t
+        const s = Math.sin(t * Math.PI)
+        const a = s * TWIST
+        from[j] = x * Math.cos(a) - y * Math.sin(a)
+        from[j + 1] = x * Math.sin(a) + y * Math.cos(a)
+        from[j + 2] += (v.z - from[j + 2]) * t + s * LIFT * seeds[i]
+      }
+    } else {
+      from.set(stages[name].pos)
+    }
+    to.set(stages[name].pos)
+    // the order in which dots set off: a wave across the screen, or outwards
+    for (let i = 0; i < N; i++) {
+      const j = i * 3
+      let k
+      if (sweep === 'out') k = Math.hypot(from[j], from[j + 1]) * 4 + seeds[i] * 0.5
+      else k = 0.5 + ((sweep === 'up' ? 1 : -1) * to[j + 1]) / 9 + to[j] / 40
+      delay[i] = Math.min(1, Math.max(0, k * 0.75 + seeds[i] * 0.25)) * (1 - TRAVEL)
+    }
+    geo.attributes.aFrom.needsUpdate = geo.attributes.aTo.needsUpdate = geo.attributes.aDelay.needsUpdate = true
+    alphaFrom = u.uAlpha.value
+    alphaTo = stages[name].alpha
+    duration = reduced ? 0.001 : seconds
+    u.uMix.value = 0
+    active = name
+  }
+
+  // The section nearest the middle of the screen. The small bias stops flicker.
+  function nearestSection() {
+    const c = window.scrollY + window.innerHeight / 2
+    let best = null
+    let bestDistance = Infinity
+    for (const a of anchors) {
+      const d = Math.abs(c - a.y) - (a.stage === active ? 40 : 0)
+      if (d < bestDistance) [best, bestDistance] = [a.stage, d]
+    }
+    return best
+  }
+
+  // The intro: one dot, a burst, a greeting, then the globe.
+  const script = [
+    [0, () => morph('spark', 0.001)],
+    [1.5, () => morph('burst', 1.3, 'out')],
+    [2.7, () => morph('hello', 1.5)],
+    [5, () => endIntro()],
+  ]
+  let step = 0
+
+  function endIntro(quick) {
+    if (introTime < 0) return
+    introTime = -1
+    u.uScale.value = 1
+    morph(nearestSection(), quick ? 0.9 : 1.8)
+    onIntroEnd?.()
+  }
+
+  function direct(dt) {
+    introTime += dt
+    while (step < script.length && introTime >= script[step][0]) script[step++][1]()
+    if (introTime < 0) return
+    // two heartbeats before the burst
+    const beat = (at) => Math.exp(-((introTime - at) ** 2) * 130)
+    u.uScale.value = introTime < 1.5 ? 1 + (beat(0.55) + beat(1.0)) * 2.2 : 1
+  }
+
+  function follow(dt) {
+    const next = nearestSection()
+    if (next !== candidate) [candidate, candidateFor] = [next, 0]
+    else candidateFor += dt
+    // wait a beat, so a fast scroll does not visit every shape on the way
+    if (next !== active && (candidateFor > 0.09 || !active)) {
+      const down = anchors.findIndex((a) => a.stage === next) > anchors.findIndex((a) => a.stage === active)
+      morph(next, 1.5, down ? 'down' : 'up')
+    }
   }
 
   // where each section's middle sits on the page
@@ -195,23 +307,11 @@ export function createDots(host, { onFrame }) {
     const dt = Math.min(clock.getDelta(), 0.05)
     const time = (u.uTime.value += dt)
     if (!reduced) spinAngle += dt
-    u.uIntro.value = Math.min(1, u.uIntro.value + dt * 0.55 * (u.uIntro.value + 0.08) * 2)
     u.uRipple.value = Math.min(1, u.uRipple.value + dt * 1.1)
-
-    const c = window.scrollY + window.innerHeight / 2
-    let i = 0
-    while (i < anchors.length - 2 && c >= anchors[i + 1].y) i++
-    const from = anchors[i]
-    const to = anchors[i + 1]
-    const mix = smooth(0.22, 0.78, (c - from.y) / (to.y - from.y))
-    const A = stages[from.stage]
-    const B = stages[to.stage]
-    if (current[0] !== A || current[1] !== B) {
-      current = [A, B]
-      geo.attributes.aFrom.array.set(A.pos)
-      geo.attributes.aTo.array.set(B.pos)
-      geo.attributes.aFrom.needsUpdate = geo.attributes.aTo.needsUpdate = true
-    }
+    u.uMix.value = Math.min(1, u.uMix.value + dt / duration)
+    if (introTime >= 0) direct(dt)
+    else follow(dt)
+    const stage = stages[active]
 
     // Hidden name: the further the pointer is from the sweet spot, the more it turns.
     const dx = pointer.x - SWEET.x
@@ -220,18 +320,14 @@ export function createDots(host, { onFrame }) {
     const solved = revealed || dist < 0.12
     const goalX = solved ? 0 : -dy * 0.7
     const goalY = solved ? 0 : dx * 0.9
-    const ease = 1 - Math.exp(-dt * 6)
-    yawPitch.x += (goalX - yawPitch.x) * ease
-    yawPitch.y += (goalY - yawPitch.y) * ease
+    const k = 1 - Math.exp(-dt * 6)
+    yawPitch.x += (goalX - yawPitch.x) * k
+    yawPitch.y += (goalY - yawPitch.y) * k
 
-    u.uMix.value = mix
-    rotation(A, u.uRotA.value, time)
-    rotation(B, u.uRotB.value, time)
-    u.uOffA.value.fromArray(A.off)
-    u.uOffB.value.fromArray(B.off)
-    u.uFlowA.value = A.flow || 0
-    u.uFlowB.value = B.flow || 0
-    u.uAlpha.value = A.alpha + (B.alpha - A.alpha) * mix
+    rotation(stage, u.uRot.value, time)
+    u.uOff.value.fromArray(stage.off)
+    u.uFlow.value = stage.flow || 0
+    u.uAlpha.value = alphaFrom + (alphaTo - alphaFrom) * u.uMix.value
     renderer.render(scene, camera)
 
     onFrame({
@@ -239,9 +335,7 @@ export function createDots(host, { onFrame }) {
       // screen positions of the skill cluster centres, for the labels
       labels: CLUSTER_CENTRES.map((p) => {
         const stage = stages.skills
-        const r = stage.pos
-        const radius = Math.hypot(r[0], r[1], r[2])
-        const v = new THREE.Vector3(...p).multiplyScalar(radius)
+        const v = new THREE.Vector3(...p).multiplyScalar(stage.radius)
         const m = new THREE.Matrix3()
         rotation(stage, m, time)
         v.applyMatrix3(m)
@@ -296,6 +390,7 @@ export function createDots(host, { onFrame }) {
   tick()
 
   return {
+    skipIntro: () => endIntro(true),
     reveal: () => (revealed = !revealed),
     destroy() {
       cancelAnimationFrame(raf)

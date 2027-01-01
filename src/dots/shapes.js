@@ -74,6 +74,53 @@ export const clusters = (n, centres, r) =>
     return [c[0] * r + Math.cos(a) * k * s, c[1] * r + y * s, c[2] * r + Math.sin(a) * k * s]
   })
 
+// A flat word facing the camera (used by the intro).
+export function word(n, text, width) {
+  const pts = sample(
+    (g, w, h) => {
+      g.font = '700 220px "Space Grotesk", sans-serif'
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillText(text, w / 2, h / 2, w * 0.96)
+    },
+    900,
+    300,
+  )
+  return flat(n, pts, width, 0.15)
+}
+
+// Re-order a shape so that dot number i sits in roughly the same screen area in
+// every shape. Dots then travel short, related paths instead of crossing at random.
+const spread = (v) => {
+  v = (v | (v << 8)) & 0x00ff00ff
+  v = (v | (v << 4)) & 0x0f0f0f0f
+  v = (v | (v << 2)) & 0x33333333
+  return (v | (v << 1)) & 0x55555555
+}
+
+export function ordered(pos, camZ) {
+  const n = pos.length / 3
+  const xs = new Float32Array(n)
+  const ys = new Float32Array(n)
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+  for (let i = 0; i < n; i++) {
+    const s = camZ / Math.max(2, camZ - pos[i * 3 + 2])
+    const x = (xs[i] = pos[i * 3] * s)
+    const y = (ys[i] = pos[i * 3 + 1] * s)
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x)
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+  }
+  const keys = Array.from({ length: n }, (_, i) => {
+    const u = (((xs[i] - x0) / (x1 - x0 || 1)) * 1023) | 0
+    const v = (((ys[i] - y0) / (y1 - y0 || 1)) * 1023) | 0
+    return spread(u) | (spread(v) << 1)
+  })
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => keys[a] - keys[b])
+  const out = new Float32Array(pos.length)
+  order.forEach((from, to) => out.set(pos.subarray(from * 3, from * 3 + 3), to * 3))
+  return out
+}
+
 const icons = {
   leaf(g) {
     g.beginPath()
