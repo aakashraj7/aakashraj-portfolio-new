@@ -22,7 +22,7 @@ const vertexShader = /* glsl */ `
   attribute float aSeed;
   attribute float aDelay;
   uniform float uMix, uTime, uScale, uSize, uFlow, uAspect, uRipple;
-  uniform float uBlaze, uRadius, uTwist, uBlazeTime;
+  uniform float uBlaze, uRadius, uTwist, uBlazeTime, uAlive;
   uniform mat3 uRot;
   uniform vec3 uOff;
   uniform vec2 uPointer, uClick;
@@ -37,6 +37,13 @@ ${BLAZE_GLSL}
     if (uFlow > 0.5) target.z = mod(target.z + 24.0 + uTime * 3.0, 26.0) - 18.0 + ${TUNNEL_SHIFT.toFixed(1)};
     float light = 1.0;
     if (uBlaze > 0.5) light = blaze(target, uRadius, uBlazeTime);
+    if (uAlive > 0.5) {
+      // the logo breathes: a slow wave runs through it, and a glint sweeps across
+      target.y += 0.04 * sin(target.x * 1.8 - uBlazeTime * 2.2);
+      target.xy += 0.014 * vec2(sin(uBlazeTime * 1.9 + aSeed * 40.0), cos(uBlazeTime * 1.6 + aSeed * 63.0));
+      float glint = pow(max(0.0, sin((target.x + target.y * 0.6) * 0.8 - uBlazeTime * 1.7)), 14.0);
+      light = 0.8 + 1.1 * glint;
+    }
     target = uRot * target + uOff;
 
     // all dots curve the same way, so a change reads as one flowing movement
@@ -75,7 +82,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-export function createDots(host, { onFrame, intro, onIntroEnd }) {
+export function createDots(host, { onFrame, intro, onIntroEnd, logo }) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   const dpr = Math.min(window.devicePixelRatio, 2)
   renderer.setPixelRatio(dpr)
@@ -108,6 +115,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     uBlazeTime: { value: 0 },
     uRadius: { value: 1 },
     uTwist: { value: TWIST },
+    uAlive: { value: 0 },
     uAspect: { value: 1 },
     uRipple: { value: 1 },
     uRot: { value: new THREE.Matrix3() },
@@ -172,13 +180,15 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
         alpha: 0.9,
       },
       name: { pos: shapes.hiddenName(N, 'AAKASHRAJ', vw * 0.86, CAM_Z), off: [0, 0, 0], illusion: true, alpha: 0.9 },
-      about: { pos: shapes.field(N, vw * 0.8, vh * 0.8), off: [0, 0, 0], alpha: 0.18 },
       journey: { pos: shapes.tunnel(N), off: [0, 0, 0], flow: reduced ? 0 : 1, alpha: 0.5 },
       contact: { pos: shapes.oneDot(N), off: wide ? [0, 1.6, 0] : [0, 2, 0], spin: 0.3, alpha: 0.9 },
     }
     names.forEach((name, i) => {
       stages[name] = { pos: shapes.icon(N, name, size), off: i % 2 && wide ? left : side, sway: true, alpha: 0.85 }
     })
+    // the club logo sits wherever the page leaves room for it, and scrolls with it
+    const slot = document.querySelector('[data-logo]').getBoundingClientRect()
+    stages.about = { pos: shapes.logo(N, logo, (slot.width * vh) / h), off: [0, 0, 0], follow: true, alpha: 0.6 }
     SKILL_ICONS.forEach((name, i) => {
       stages[`skill${i}`] = { pos: shapes.icon(N, name, size), off: side, sway: true, alpha: 0.85 }
     })
@@ -203,6 +213,7 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
   // Start moving to another shape from wherever the dots are right now, so that a
   // change can be interrupted at any moment without a jump.
   function morph(name, seconds, sweep = 'down') {
+    place(stages[name])
     const from = geo.attributes.aFrom.array
     const to = geo.attributes.aTo.array
     const delay = geo.attributes.aDelay.array
@@ -214,6 +225,12 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
         v.set(to[j], to[j + 1], to[j + 2])
         if (flowing) v.z = ((((v.z + 24 + u.uTime.value * 3) % 26) + 26) % 26) - 18 + TUNNEL_SHIFT
         if (u.uBlaze.value > 0.5) blazeMove(v, u.uRadius.value, u.uBlazeTime.value)
+        if (u.uAlive.value > 0.5) {
+          const time = u.uBlazeTime.value
+          v.y += 0.04 * Math.sin(v.x * 1.8 - time * 2.2)
+          v.x += 0.014 * Math.sin(time * 1.9 + seeds[i] * 40)
+          v.y += 0.014 * Math.cos(time * 1.6 + seeds[i] * 63)
+        }
         v.applyMatrix3(u.uRot.value).add(u.uOff.value)
         const x = from[j] + (v.x - from[j]) * t
         const y = from[j + 1] + (v.y - from[j + 1]) * t
@@ -307,8 +324,19 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     }
   }
 
+  // where the logo's space is on the page
+  let slot = { x: 0, y: 0 }
+  function place(stage) {
+    if (!stage.follow) return
+    const unit = 9.326 / host.clientHeight
+    stage.off[0] = (slot.x - host.clientWidth / 2) * unit
+    stage.off[1] = (host.clientHeight / 2 - (slot.y - window.scrollY)) * unit
+  }
+
   // where each section's middle sits on the page
   function measure() {
+    const space = document.querySelector('[data-logo]').getBoundingClientRect()
+    slot = { x: space.left + space.width / 2, y: space.top + window.scrollY + space.height / 2 }
     anchors = [...document.querySelectorAll('[data-stage]')].map((el) => {
       const box = el.getBoundingClientRect()
       return { stage: el.dataset.stage, y: box.top + window.scrollY + box.height / 2 }
@@ -359,12 +387,14 @@ export function createDots(host, { onFrame, intro, onIntroEnd }) {
     yawPitch.x += (goalX - yawPitch.x) * k
     yawPitch.y += (goalY - yawPitch.y) * k
 
+    place(stage)
     rotation(stage, u.uRot.value, time)
     u.uOff.value.fromArray(stage.off)
     u.uFlow.value = stage.flow || 0
     u.uBlaze.value = stage.blaze ? 1 : 0
     if (stage.radius) u.uRadius.value = stage.radius
     u.uBlazeTime.value = reduced ? 0 : time
+    u.uAlive.value = stage.follow && !reduced ? 1 : 0
 
     // the glow rises as the sphere forms and dies away when the dots leave
     const glow = stage.blaze ? u.uMix.value ** 2 : 0

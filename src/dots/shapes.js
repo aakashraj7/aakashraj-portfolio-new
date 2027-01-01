@@ -122,6 +122,37 @@ export function ordered(pos, camZ) {
   return out
 }
 
+// The club logo, sampled from its image: the light parts become dots and the dark
+// lettering stays empty. The white circle is denser than the coloured pill.
+export function logo(n, image, width) {
+  const w = 720
+  const h = Math.round((w * image.naturalHeight) / image.naturalWidth)
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d', { willReadFrequently: true })
+  g.drawImage(image, 0, 0, w, h)
+  const data = g.getImageData(0, 0, w, h).data
+  const pts = []
+  for (let y = 0; y < h; y += 2)
+    for (let x = 0; x < w; x += 2) {
+      const i = (y * w + x) * 4
+      const [red, green, blue, alpha] = [data[i], data[i + 1], data[i + 2], data[i + 3]]
+      // skip transparency, lettering and any plain white margin around the pill
+      if (alpha < 128 || red < 150 || green < 110) continue
+      const white = blue > 200
+      const dx = x / w - 0.5
+      const dy = (h / 2 - y) / w
+      if (white && (x / w > 0.34 || Math.hypot((x - h / 2) / h, y / h - 0.5) > 0.5)) continue
+      pts.push([dx, dy])
+      if (white) pts.push([dx, dy])
+    }
+  return build(n, () => {
+    const p = pts[(Math.random() * pts.length) | 0]
+    return [p[0] * width + rand(0.008), p[1] * width + rand(0.008), rand(0.04)]
+  })
+}
+
 const path = (g, points) => {
   g.beginPath()
   points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))

@@ -12,10 +12,20 @@ export const profile = {
 export const about = {
   text: 'I am studying B.Tech Information Technology at Chennai Institute of Technology. I like taking a real problem, such as a failed payment or a messy stock register, and turning it into a working product. I have also shipped features on a live business system during my internship.',
   facts: [
-    ['CGPA', '9.04'],
     ['LeetCode', '450+ solved'],
-    ['Based in', 'Chennai, India'],
-    ['Team', 'Celestius Web Team'],
+    ['Internship', 'MERN stack'],
+    ['Based in', 'Chennai'],
+  ],
+}
+
+export const club = {
+  role: 'Vice President',
+  text: 'Celestius is the tech club at Chennai Institute of Technology (CIT). I help build its websites, with more on the way.',
+  url: 'https://celestius.in',
+  sites: [
+    { domain: 'celestius.in', part: 'Frontend design' },
+    { domain: 'promptverse.celestius.in', part: 'Frontend design' },
+    { domain: 'loc.celestius.in', part: 'Contributor' },
   ],
 }
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
-import MotionWord from './components/MotionWord'
+import ClubCard from './components/ClubCard'
 import { createDots } from './dots/engine'
+import clubLogo from './assets/club-logo.png'
 import { about, certificates, journey, profile, projects, skills } from './content'
 
 const External = ({ href, children }) => (
@@ -38,12 +39,16 @@ export default function App() {
     let cancelled = false
     // shapes are drawn with the web font, so wait for it (but never for long)
     const fonts = document.fonts.load('700 100px "Space Grotesk"').catch(() => {})
-    Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() => {
+    const logo = new Image()
+    logo.src = clubLogo
+    const ready = Promise.all([fonts, logo.decode().catch(() => {})])
+    Promise.race([ready, new Promise((r) => setTimeout(r, 2500))]).then(() => {
       if (cancelled) return
       try {
         if (playIntro) window.scrollTo(0, 0)
         dots.current = createDots(host.current, {
           intro: playIntro,
+          logo,
           onIntroEnd: finishIntro,
           onFrame({ alignment }) {
             if (meter.current) {
@@ -134,7 +139,7 @@ export default function App() {
               ))}
             </dl>
           </div>
-          <MotionWord word="BUILDER" />
+          <ClubCard />
         </section>
 
         <section className="skills" data-stage="skills" id="skills">
