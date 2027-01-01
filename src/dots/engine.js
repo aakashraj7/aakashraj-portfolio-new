@@ -21,6 +21,9 @@ const LIFT = 1.1
 const QUIET = '.boot, .hero > *, .name > .eyebrow, .name-foot, .about > div:first-child, .club-role, .club-text, .club ul, .skill-list, .panel, .contact-body'
 const QUIET_MAX = 10
 
+// the way the paper plane points
+const AHEAD = { x: 0.84, y: 0.54 }
+
 const vertexShader = /* glsl */ `
   attribute vec3 aFrom;
   attribute vec3 aTo;
@@ -31,6 +34,7 @@ const vertexShader = /* glsl */ `
   uniform mat3 uRot;
   uniform vec3 uOff;
   uniform vec2 uPointer, uClick, uViewport;
+  uniform float uStream, uSpan;
   uniform vec4 uQuiet[QUIET_MAX]; // middle x, y and half width, height, in screen pixels
   varying float vAlpha;
 
@@ -51,6 +55,18 @@ ${BLAZE_GLSL}
       light = 0.8 + 1.1 * glint;
     }
     target = uRot * target + uOff;
+
+    // while a message is on its way, some dots rush past the plane as streaks of wind
+    if (uStream > 0.001 && fract(aSeed * 13.0) < 0.16) {
+      vec2 ahead = vec2(AHEAD_X, AHEAD_Y);
+      float lane = floor(fract(aSeed * 91.0) * 6.0);
+      float gone = fract(uTime * (0.9 + 0.12 * mod(lane, 3.0)) + lane * 0.37);
+      float along = 0.7 - gone * 2.6 - fract(aSeed * 517.0) * 0.38;
+      float across = (lane - 2.5) * 0.36;
+      vec3 wind = uOff + vec3((ahead * along + vec2(-ahead.y, ahead.x) * across) * uSpan, 0.0);
+      target = mix(target, wind, uStream);
+      light *= mix(1.0, sin(gone * 3.14159) * 1.3, uStream);
+    }
 
     // all dots curve the same way, so a change reads as one flowing movement
     vec3 p = mix(aFrom, target, t);
@@ -137,11 +153,13 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     uPointer: { value: new THREE.Vector2(9, 9) },
     uClick: { value: new THREE.Vector2(9, 9) },
     uViewport: { value: new THREE.Vector2(1, 1) },
+    uStream: { value: 0 },
+    uSpan: { value: 1 },
     uQuiet: { value: Array.from({ length: QUIET_MAX }, () => new THREE.Vector4(-9999, -9999, 0, 0)) },
   }
   const material = new THREE.ShaderMaterial({
     uniforms: u,
-    defines: { QUIET_MAX },
+    defines: { QUIET_MAX, AHEAD_X: AHEAD.x.toFixed(2), AHEAD_Y: AHEAD.y.toFixed(2) },
     vertexShader,
     fragmentShader,
     transparent: true,
@@ -166,7 +184,9 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
   const pointer = { x: 0, y: 0 }
   let group = 0 // which skill group is picked
   let revealed = false
-  let launchedAt = -10
+  // the contact plane's journey: it cruises while sending, leaves, and comes back as a tick
+  const CRUISE = 1.4 // the least time the plane is seen sending
+  let mail = null // { state, at }
   let dotSize = 2 * dpr
 
   function layout() {
@@ -238,6 +258,10 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
         nudge: [size * 0.25, size * 0.3],
       })
     }
+    const plane = stages.contact
+    const tickSize = space.height ? Math.min((space.height * vh) / h / 1.15, vw * 0.5) : Math.min(vh * 0.45, vw * 0.3)
+    stages.tick = { ...plane, pos: shapes.tick(N, tickSize), off: [...plane.off], nudge: null, sway: false, alpha: 0.8 }
+    stages.contact.size = space.height ? Math.min((space.height * vh) / h / 1.95, vw * 0.34) : Math.min(vh * 0.27, vw * 0.16)
     SKILL_ICONS.forEach((name, i) => {
       stages[`skill${i}`] = { pos: shapes.icon(N, name, size), off: side, sway: true, alpha: 0.85 }
     })
@@ -321,7 +345,9 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
 
   // the skills section shows whichever group is picked
   const shapeFor = (section) => (section === 'skills' ? `skill${group}` : section)
-  const sectionOf = (shape) => (shape?.startsWith('skill') ? 'skills' : shape)
+  const sectionOf = (shape) => (shape?.startsWith('skill') ? 'skills' : shape === 'tick' ? 'contact' : shape)
+  // for a few seconds after the plane has gone, the dots show a tick instead
+  const arrived = () => mail?.state === 'sent' && u.uTime.value - mail.at > 0.8 && u.uTime.value - mail.at < 4
 
   // The section nearest the middle of the screen. The small bias stops flicker.
   function nearestSection() {
@@ -364,7 +390,8 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
   }
 
   function follow(dt) {
-    const next = shapeFor(nearestSection())
+    let next = shapeFor(nearestSection())
+    if (next === 'contact' && arrived()) next = 'tick'
     if (next !== candidate) [candidate, candidateFor] = [next, 0]
     else candidateFor += dt
     // wait a beat, so a fast scroll does not visit every shape on the way
@@ -439,6 +466,29 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     target.setFromMatrix4(m4.makeRotationFromEuler(euler.set(x, y, 0)))
   }
 
+  // moves the plane for the current stage of sending, always nose first
+  function fly(time, off) {
+    if (!mail) return
+    const t = time - mail.at
+    let forward = 0 // how far along its own heading
+    let side = 0
+    if (mail.state === 'sending' || (mail.state === 'sent' && t < 0)) {
+      // settles back, then rides the air with a slow bob
+      const since = time - mail.from
+      const settle = Math.min(1, since / 0.5)
+      forward = (-0.25 + Math.sin(since * 2.6) * 0.09) * settle
+      side = Math.sin(since * 4.2) * 0.05 * settle
+    } else if (mail.state === 'sent' && t < 1.4) {
+      // a short draw back, then away
+      forward = t < 0.3 ? -0.25 - Math.sin((t / 0.3) * (Math.PI / 2)) * 0.35 : -0.6 + ((t - 0.3) / 0.6) ** 3 * 16
+    } else if (mail.state === 'failed' && t < 1.2) {
+      // loses height for a moment, and recovers
+      off.y -= Math.sin((t / 1.2) * Math.PI) * 0.35
+    }
+    off.x += AHEAD.x * forward - AHEAD.y * side
+    off.y += AHEAD.y * forward + AHEAD.x * side
+  }
+
   const clock = new THREE.Clock()
   let raf
   function tick() {
@@ -468,13 +518,10 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     place(stage)
     rotation(stage, u.uRot.value, time)
     u.uOff.value.fromArray(stage.off)
-    // after Send: out past the top right corner, then back in from the lower left
-    const flight = time - launchedAt
-    if (active === 'contact' && flight < 2.2) {
-      const away = flight < 1.1 ? (flight / 1.1) ** 3 : -((1 - (flight - 1.1) / 1.1) ** 3)
-      u.uOff.value.x += away * 14
-      u.uOff.value.y += away * 8
-    }
+    if (active === 'contact') fly(time, u.uOff.value)
+    const windy = active === 'contact' && (mail?.state === 'sending' || (mail?.state === 'sent' && time - mail.at < 0.9))
+    u.uStream.value += ((windy ? 1 : 0) - u.uStream.value) * (1 - Math.exp(-dt * 5))
+    if (stage.size) u.uSpan.value = stage.size
     u.uFlow.value = stage.flow || 0
     u.uBlaze.value = stage.blaze ? 1 : 0
     if (stage.radius) u.uRadius.value = stage.radius
@@ -538,8 +585,15 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     },
     setGroup: (i) => (group = i),
     reveal: () => (revealed = !revealed),
-    launch: () => {
-      if (!reduced) launchedAt = u.uTime.value
+    // 'sending', 'sent' or 'failed'; answers with the seconds until the plane is done
+    post: (state) => {
+      if (reduced) return 0
+      const now = u.uTime.value
+      const from = mail?.state === 'sending' ? mail.from : now
+      // even a quick reply lets the plane be seen on its way first
+      const wait = state === 'sent' && mail?.state === 'sending' ? Math.max(0, CRUISE - (now - from)) : 0
+      mail = { state, from, at: now + wait }
+      return state === 'sent' ? wait + 1.4 : 0
     },
     destroy() {
       cancelAnimationFrame(raf)

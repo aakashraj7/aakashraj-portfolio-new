@@ -203,7 +203,7 @@ export default function App() {
 
         <Journey />
 
-        <Contact onSend={() => dots.current?.launch()} />
+        <Contact onPlane={(state) => dots.current?.post(state) ?? 0} />
 
         {/* a closing puzzle for mouse users; phones leave it out (see .name in the styles) */}
         <section className="name" data-stage="name">

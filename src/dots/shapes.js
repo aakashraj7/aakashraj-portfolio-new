@@ -181,6 +181,22 @@ const path = (g, points) => {
   g.stroke()
 }
 
+// a large tick in a ring: the message has arrived
+export const tick = (n, width) =>
+  flat(
+    n,
+    sample((g) => {
+      g.lineWidth = 34
+      g.beginPath()
+      g.arc(300, 300, 250, 0, Math.PI * 2)
+      g.stroke()
+      g.lineWidth = 58
+      path(g, [[175, 310], [265, 400], [435, 210]])
+    }),
+    width,
+    0.08,
+  )
+
 const icons = {
   // languages: </>
   code(g) {
