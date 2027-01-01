@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { profile } from '../content'
+import { profile, projects } from '../content'
 import { setPath } from '../router'
 import Mist from './Mist'
+import MenuMark from './MenuMark'
 
 const links = [
   ['about', 'About'],
@@ -11,6 +12,7 @@ const links = [
   ['journey', 'Journey'],
 ]
 const all = [...links, ['contact', 'Contact']]
+const featured = projects.slice(0, 3)
 
 export default function Header() {
   const [active, setActive] = useState('')
@@ -49,7 +51,7 @@ export default function Header() {
   // slide the white pill under the current link
   useEffect(() => {
     const place = () => {
-      const link = list.current.querySelector('[aria-current]')
+      const link = list.current.querySelector('[aria-current]')?.parentElement
       pill.current.style.opacity = link ? 1 : 0
       if (!link) return
       pill.current.style.width = `${link.offsetWidth}px`
@@ -98,10 +100,29 @@ export default function Header() {
           <ul ref={list}>
             <li className="pill" ref={pill} aria-hidden="true" />
             {links.map(([id, label]) => (
-              <li key={id}>
+              <li
+                key={id}
+                className={id === 'projects' ? 'has-drop' : undefined}
+                onKeyDown={(e) => e.key === 'Escape' && document.activeElement.blur()}
+              >
                 <a href={`/${id}`} aria-current={active === id ? 'location' : undefined}>
                   {label}
+                  {id === 'projects' && <span aria-hidden="true"> ▾</span>}
                 </a>
+                {id === 'projects' && (
+                  <div className="drop">
+                    <ul className="drop-list">
+                      {featured.map((p) => (
+                        <li key={p.id}>
+                          <a href={`/${p.id}`}>
+                            <strong>{p.name}</strong>
+                            <small>{p.kind}</small>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -141,6 +162,7 @@ export default function Header() {
             </li>
           ))}
         </ol>
+        <MenuMark open={open} />
         <p>
           <a href={`mailto:${profile.email}`}>Email</a>
           <a href={profile.github} target="_blank" rel="noreferrer">GitHub ↗</a>

@@ -177,7 +177,7 @@ export default function App() {
 
         <div id="projects">
           {projects.map((p, i) => (
-            <section key={p.id} className={`project ${i % 2 ? 'flip' : ''}`} data-stage={p.shape}>
+            <section key={p.id} id={p.id} className={`project ${i % 2 ? 'flip' : ''}`} data-stage={p.shape}>
               <article className="panel">
                 <p className="eyebrow">
                   Project {i + 1} of {projects.length} · {p.when}

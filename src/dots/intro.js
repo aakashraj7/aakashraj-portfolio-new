@@ -13,7 +13,7 @@ function build(n, fn) {
 function blockStages(n, vw, vh) {
   const columns = vw > vh ? 3 : 2
   const rows = 6 / columns
-  const side = vw > vh ? Math.min(vh * 0.2, vw * 0.17) : Math.min(vw * 0.26, vh * 0.14)
+  const side = vw > vh ? Math.min(vh * 0.2, vw * 0.17) : Math.min(vw * 0.26, vh * 0.12)
   const step = side * 1.3
   const across = Math.ceil(Math.sqrt(n / 6))
   // where a dot sits: its block's middle, and its spot from -0.5 to 0.5 inside it
@@ -104,12 +104,14 @@ function freeShapes(n, r) {
 
 export function introStages(n, vw, vh) {
   const stages = {}
+  // upright screens: everything sits a little high, clear of the loading text
+  const lift = vw > vh ? 0 : vh * 0.08
   for (const [name, pos] of Object.entries(blockStages(n, vw, vh))) {
     const dot = { seed: 1, blocks: 2.4, cut: 2.4, shards: 1.6 }[name]
-    stages[name] = { pos, off: [0, 0, 0], alpha: 1, exact: true, dot }
+    stages[name] = { pos, off: [0, lift, 0], alpha: 1, exact: true, dot }
   }
   for (const [name, pos] of Object.entries(freeShapes(n, Math.min(vh * 0.3, vw * 0.32)))) {
-    stages[name] = { pos, off: [0, 0, 0], alpha: 0.9, spin: 0.9 }
+    stages[name] = { pos, off: [0, lift, 0], alpha: 0.9, spin: 0.9 }
   }
   return stages
 }

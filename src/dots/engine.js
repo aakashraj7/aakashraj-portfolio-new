@@ -489,11 +489,13 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     off.y += AHEAD.y * forward + AHEAD.x * side
   }
 
-  const clock = new THREE.Clock()
+  const frames = new THREE.Timer()
+  frames.connect(document) // no big jump after the tab has been hidden
   let raf
   function tick() {
     raf = requestAnimationFrame(tick)
-    const dt = Math.min(clock.getDelta(), 0.05)
+    frames.update()
+    const dt = Math.min(frames.getDelta(), 0.05)
     const time = (u.uTime.value += dt)
     if (!reduced) spinAngle += dt
     u.uRipple.value = Math.min(1, u.uRipple.value + dt * 1.1)
@@ -597,6 +599,7 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     },
     destroy() {
       cancelAnimationFrame(raf)
+      frames.dispose()
       clearTimeout(timer)
       observer.disconnect()
       window.removeEventListener('pointermove', move)
