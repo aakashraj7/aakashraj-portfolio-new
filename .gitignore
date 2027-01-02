@@ -25,3 +25,11 @@ dist-ssr
 
 # keys stay out of git
 .env
+
+# original photos for the Memories page (too big to commit)
+memories-raw/
+
+# video project: photo copies and installed packages
+video/public/
+video/node_modules/
+video/out/
