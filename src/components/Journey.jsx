@@ -8,7 +8,7 @@ const parse = (when) => {
 }
 
 const steps = [
-  ...journey.map(([when, title, detail]) => ({ ...parse(when), title, details: [detail] })),
+  ...journey.map(([when, title, detail, memory]) => ({ ...parse(when), title, details: [detail], memory })),
   { ...parse('Also'), title: 'Certificates', details: certificates },
 ]
 
@@ -65,10 +65,17 @@ export default function Journey() {
                   {s.details.map((line) => (
                     <p key={line}>{line}</p>
                   ))}
+                  {s.memory && (
+                    <a className="button solid journey-watch" href={`/memories#${s.memory}`} tabIndex={i === step ? undefined : -1}>
+                      Open memory →
+                    </a>
+                  )}
                 </li>
               ))}
             </ol>
           </div>
+
+          <a className="journey-all" href="/memories">See all memories →</a>
 
           <div className="journey-steps">
             {steps.map((s, i) => (

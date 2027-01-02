@@ -26,7 +26,7 @@ export function startRouter() {
 
   const click = (e) => {
     const link = e.target.closest('a[href^="/"]')
-    if (!link || link.target || link.hasAttribute('download') || link.search || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (!link || link.target || link.hasAttribute('download') || link.search || link.pathname.startsWith('/memories') || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     const path = link.pathname
     if (window.location.pathname !== path) window.history.pushState(null, '', path)

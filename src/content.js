@@ -83,12 +83,12 @@ export const projects = [
   },
 ]
 
-// when, what happened, the details
+// when, what happened, the details, and the id of its memory if it has one
 export const journey = [
   ['Sep 2025', 'Joined Chennai Institute of Technology', 'B.Tech Information Technology'],
   ['May – Jun 2026', 'Full stack developer at Nexarc', 'Nexarc Information Technology. Purchase Order, Pricing and User Management modules of a live OEM system (MERN).'],
   ['Oct 2026', 'Best UI/UX Design Award', 'Conscientia 2026, IIST Trivandrum'],
-  ['Dec 2026', 'Finalist, CipherCop 2026', 'Hyderabad'],
+  ['Dec 2026', 'Finalist, CipherCop 2026', 'Hyderabad', 'cipher-cop'],
   ['Also', 'Finalist, International Innovation Challenge 3.0', 'Manipal University'],
   ['Also', 'Speaker and organiser', 'PromptVerse vibe coding workshop'],
 ]

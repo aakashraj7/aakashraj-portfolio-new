@@ -56,6 +56,9 @@ export default function Footer() {
                 <a href={`/${s.toLowerCase()}`}>{s}</a>
               </li>
             ))}
+            <li>
+              <a href="/memories">Memories</a>
+            </li>
           </ul>
         </nav>
         <div>

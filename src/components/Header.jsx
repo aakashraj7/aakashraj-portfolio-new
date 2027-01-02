@@ -127,6 +127,9 @@ export default function Header() {
               </li>
             ))}
             <li>
+              <a href="/memories">Memories</a>
+            </li>
+            <li>
               <button onClick={openResume}>Resume</button>
             </li>
           </ul>
@@ -168,6 +171,7 @@ export default function Header() {
         </ol>
         <MenuMark open={open} />
         <p>
+          <a href="/memories">Memories</a>
           <button
             onClick={() => {
               setOpen(false)

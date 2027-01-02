@@ -67,6 +67,13 @@ main { position: relative; z-index: 1; }
 .links li > button { position: relative; display: block; min-height: 0; padding: 0.4rem 1.1rem; border: 0; background: none; font: inherit; line-height: inherit; color: var(--dim); }
 .links li > button:hover { color: #fff; }
 .cta { justify-self: end; }
+.links a, .cta { white-space: nowrap; }
+/* narrow windows: closer links, so they all stay on one line */
+@media (min-width: 901px) and (max-width: 1150px) {
+  .bar { padding-inline: 1rem; gap: 0.5rem; }
+  .links ul { gap: 0; }
+  .links a, .links li > button { padding-inline: 0.55rem; }
+}
 /* projects dropdown: opens on hover or keyboard focus (the links are hidden on phones) */
 .has-drop { position: relative; }
 .drop { position: absolute; top: 100%; left: 50%; z-index: 1; width: 17rem; padding-top: 0.9rem; translate: -50% 0.4rem; opacity: 0; visibility: hidden; transition: opacity 0.25s, translate 0.25s, visibility 0.25s; }
@@ -288,6 +295,9 @@ dt { font: 0.7rem 'Space Mono', monospace; color: var(--dim); }
 .journey li time { display: block; min-height: 1.2rem; font: 0.75rem/1.2rem 'Space Mono', monospace; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dim); }
 .journey li h3 { margin: 0.4rem 0 0.5rem; font: 600 clamp(1rem, 3.4svh, 1.6rem)/1.3 'Space Grotesk', sans-serif; color: #fff; text-wrap: balance; }
 .journey li p { margin: 0 auto; max-width: 26rem; font-size: clamp(0.8rem, 2.2svh, 0.95rem); line-height: 1.5; color: var(--dim); text-wrap: balance; }
+.journey li .journey-watch { display: inline-block; margin-top: 0.8rem; }
+.journey-all { justify-self: center; align-self: center; padding: 0.5rem; font: 0.75rem 'Space Mono', monospace; color: var(--dim); text-decoration: underline; text-underline-offset: 4px; }
+.journey-all:hover { color: #fff; }
 .journey-steps { display: flex; gap: 0.35rem; }
 .journey-steps button { flex: 1; padding: 0.6rem 0; background: none; border: 0; cursor: pointer; }
 .journey-steps button::before { content: ''; display: block; width: 100%; height: 3px; border-radius: 99px; background: #fff; opacity: 0.2; transition: opacity 0.3s; }
