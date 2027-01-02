@@ -4,6 +4,7 @@ export const profile = {
   shortName: 'AAKASHRAJ',
   role: 'Full stack web developer',
   intro: 'IT student in Chennai who builds web apps people can actually use.',
+  craft: 'I love designing website frontends, and I build them faster with AI instead of coding everything by hand.',
   email: 'aakashrajs1206@gmail.com',
   github: 'https://github.com/aakashraj7',
   linkedin: 'https://www.linkedin.com/in/aakashraj7',
@@ -96,4 +97,11 @@ export const certificates = [
   'Cisco Python Essentials 1 & 2',
   'HackerRank MySQL (Basic)',
   'HP AI for Beginners',
+]
+
+// the quick facts on the first screen
+export const highlights = [
+  ['450+', 'LeetCode solved'],
+  ['10+', 'Projects built'],
+  ['UI/UX', 'Design award'],
 ]

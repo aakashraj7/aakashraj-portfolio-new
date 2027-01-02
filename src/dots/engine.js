@@ -6,8 +6,6 @@ import { BLAZE_GLSL, blazeMove, createHalo } from './blaze'
 const CAM_Z = 24
 // keeps the tunnel coming right up to the camera
 const TUNNEL_SHIFT = CAM_Z - 10
-// Where the pointer must be (-1..1) for the hidden name to line up.
-const SWEET = { x: 0.45, y: -0.25 }
 
 // one symbol per skill group, in the order they are listed
 const SKILL_ICONS = ['code', 'layers', 'terminal', 'tree']
@@ -18,7 +16,7 @@ const TWIST = 0.55
 const LIFT = 1.1
 
 // Blocks of words the dots must not compete with: on wide screens they fade behind these.
-const QUIET = '.boot, .hero > *, .name > .eyebrow, .name-foot, .about > div:first-child, .club-role, .club-text, .club ul, .skill-list, .panel, .contact-body'
+const QUIET = '.boot, .hero > *, .about > div:first-child, .club-role, .club-text, .club ul, .skill-list, .panel, .contact-body'
 const QUIET_MAX = 10
 
 // the way the paper plane points
@@ -112,7 +110,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEnd, logo }) {
+export function createDots(host, { intro, ready, onIntroStep, onIntroEnd, logo }) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   const dpr = Math.min(window.devicePixelRatio, 2)
   renderer.setPixelRatio(dpr)
@@ -183,7 +181,6 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
   let introTime = intro && !reduced ? 0 : -1
   const pointer = { x: 0, y: 0 }
   let group = 0 // which skill group is picked
-  let revealed = false
   // the contact plane's journey: it cruises while sending, leaves, and comes back as a tick
   const CRUISE = 1.4 // the least time the plane is seen sending
   let mail = null // { state, at }
@@ -219,7 +216,6 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
         radius: r * 0.74,
         alpha: 0.9,
       },
-      name: { pos: shapes.hiddenName(N, 'AAKASHRAJ', vw * 0.86, CAM_Z), off: [0, 0, 0], illusion: true, alpha: 0.9 },
       // quiet dust behind the heatmap, so the figures stay easy to read
       github: { pos: shapes.field(N, vw * 0.8, vh * 0.8), off: [0, 0, 0], alpha: 0.14 },
       journey: { pos: shapes.tunnel(N), off: [0, 0, 0], flow: reduced ? 0 : 1, alpha: 0.5 },
@@ -449,7 +445,6 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
   const euler = new THREE.Euler()
   const m4 = new THREE.Matrix4()
   let spinAngle = 0
-  const yawPitch = { x: 0, y: 0 }
 
   function rotation(stage, target, time) {
     let x = 0
@@ -458,10 +453,6 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     if (stage.sway && !reduced) {
       y = Math.sin(time * 0.6) * 0.35 + pointer.x * 0.25
       x = -pointer.y * 0.15
-    }
-    if (stage.illusion) {
-      x = yawPitch.x
-      y = yawPitch.y
     }
     target.setFromMatrix4(m4.makeRotationFromEuler(euler.set(x, y, 0)))
   }
@@ -504,17 +495,6 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     else follow(dt)
     const stage = stages[active]
 
-    // Hidden name: the further the pointer is from the sweet spot, the more it turns.
-    const dx = pointer.x - SWEET.x
-    const dy = pointer.y - SWEET.y
-    const dist = Math.hypot(dx, dy)
-    const solved = revealed || dist < 0.12
-    const goalX = solved ? 0 : -dy * 0.7
-    const goalY = solved ? 0 : dx * 0.9
-    const k = 1 - Math.exp(-dt * 6)
-    yawPitch.x += (goalX - yawPitch.x) * k
-    yawPitch.y += (goalY - yawPitch.y) * k
-
     // the intro's blocks use fat dots, so that they fill in solid
     u.uSize.value += (dotSize * (stage.dot || 1) - u.uSize.value) * (1 - Math.exp(-dt * 7))
     place(stage)
@@ -540,16 +520,11 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
     hush()
     renderer.render(scene, camera)
 
-    onFrame({
-      alignment: solved ? 100 : Math.round(Math.max(0, 1 - dist / 1.6) * 99),
-    })
   }
 
   const move = (e) => {
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1
-    // A finger dragging up or down scrolls the page, so on touch screens only the
-    // sideways position counts towards solving the hidden name.
-    pointer.y = e.pointerType === 'touch' ? SWEET.y : 1 - (e.clientY / window.innerHeight) * 2
+    pointer.y = 1 - (e.clientY / window.innerHeight) * 2
     if (e.pointerType === 'mouse') u.uPointer.value.set(pointer.x, pointer.y)
   }
   const down = (e) => {
@@ -586,7 +561,6 @@ export function createDots(host, { onFrame, intro, ready, onIntroStep, onIntroEn
       else skipping = true
     },
     setGroup: (i) => (group = i),
-    reveal: () => (revealed = !revealed),
     // 'sending', 'sent' or 'failed'; answers with the seconds until the plane is done
     post: (state) => {
       if (reduced) return 0

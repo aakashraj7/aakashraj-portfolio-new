@@ -53,26 +53,6 @@ export const sun = (n, r) =>
     return [Math.cos(a) * k, y * r, Math.sin(a) * k]
   })
 
-// Anamorphic text: each dot is pushed a random distance along the line from the
-// camera, so the word only lines up when seen straight on.
-export function hiddenName(n, text, width, camZ) {
-  const pts = sample(
-    (g, w, h) => {
-      g.font = '700 190px "Space Grotesk", sans-serif'
-      g.textAlign = 'center'
-      g.textBaseline = 'middle'
-      g.fillText(text, w / 2, h / 2, w * 0.96)
-    },
-    1200,
-    300,
-  )
-  return build(n, () => {
-    const p = pts[(Math.random() * pts.length) | 0]
-    const s = 1 + rand(0.2)
-    return [p[0] * width * s, p[1] * width * s, camZ * (1 - s)]
-  })
-}
-
 export const field = (n, w, h) => build(n, () => [rand(w), rand(h), rand(5) - 3])
 
 // A flat word facing the camera (used by the intro).

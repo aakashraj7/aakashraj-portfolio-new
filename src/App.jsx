@@ -6,10 +6,12 @@ import Footer from './components/Footer'
 import GitHub from './components/GitHub'
 import Journey from './components/Journey'
 import Resume from './components/Resume'
+import Resuming from './components/Resuming'
 import { openResume } from './openResume'
+import { useEntrance } from './useEntrance'
 import { createDots } from './dots/engine'
 import { openedAtStart, startRouter } from './router'
-import { about, profile, projects, skills } from './content'
+import { about, highlights, profile, projects, skills } from './content'
 import { loadResources } from './resources'
 
 const External = ({ href, children }) => (
@@ -36,12 +38,14 @@ const finishIntro = () => {
 export default function App() {
   const host = useRef(null)
   const dots = useRef(null)
-  const meter = useRef(null)
   const caption = useRef(null)
   const progress = useRef(null)
   const percent = useRef(null)
-  const [shown, setShown] = useState(false)
   const [group, setGroup] = useState(0)
+  const skillList = useRef(null)
+  const [skillsSeen, setSkillsSeen] = useState(false)
+  const [held, setHeld] = useState(false) // a mouse or keyboard is on the list
+  const cycling = skillsSeen && !held && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   useEffect(() => {
     let cancelled = false
@@ -74,12 +78,6 @@ export default function App() {
             percent.current.textContent = '100% loaded'
             finishIntro()
           },
-          onFrame({ alignment }) {
-            if (meter.current) {
-              const text = alignment === 100 ? 'Found it.' : `${alignment}% aligned`
-              if (meter.current.textContent !== text) meter.current.textContent = text
-            }
-          },
         })
       } catch (error) {
         // No WebGL: the page still reads normally without the dots.
@@ -100,6 +98,20 @@ export default function App() {
   }, [group])
 
   useEffect(() => startRouter(), [])
+  useEntrance()
+
+  // The skills take turns by themselves, so nobody has to know about hovering.
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setSkillsSeen(entry.isIntersecting), { threshold: 0.6 })
+    observer.observe(skillList.current)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!cycling) return
+    const timer = setTimeout(() => setGroup((group + 1) % skills.length), 3000)
+    return () => clearTimeout(timer)
+  }, [cycling, group])
 
   // Any attempt to scroll, tap or type skips the intro.
   useEffect(() => {
@@ -124,16 +136,35 @@ export default function App() {
 
       <Header />
       <Resume />
+      <Resuming skip={playIntro} />
 
       <main id="top">
         <section className="hero" data-stage="hero">
           <p className="eyebrow">{profile.role}</p>
           <h1>{profile.name}</h1>
-          <p className="lead">{profile.intro}</p>
+          <p className="lead">
+            {profile.intro} <span className="craft">{profile.craft}</span>
+          </p>
           <div className="actions">
             <a className="button solid" href="/projects">Skip to projects</a>
             <button onClick={openResume}>View resume</button>
             <span className="hint">or scroll down ↓</span>
+          </div>
+          <ul className="highlights">
+            {highlights.map(([big, small], i) => (
+              <li key={small} style={{ '--i': i }}>
+                <strong>{big}</strong>
+                <span>{small}</span>
+              </li>
+            ))}
+          </ul>
+          {/* the list is there twice so that it can loop without a gap */}
+          <div className="ticker" aria-hidden="true">
+            <ul>
+              {[0, 1].flatMap((copy) =>
+                skills.flatMap((s) => s.items).map((item) => <li key={copy + item}>{item}</li>),
+              )}
+            </ul>
           </div>
         </section>
 
@@ -158,7 +189,14 @@ export default function App() {
           <div className="skill-list">
             <p className="eyebrow">Skills</p>
             <h2>What I work with.</h2>
-            <ul>
+            <ul
+              ref={skillList}
+              className={cycling ? 'cycling' : undefined}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)}
+              onPointerLeave={(e) => e.pointerType === 'mouse' && setHeld(false)}
+              onFocus={(e) => e.target.matches(':focus-visible') && setHeld(true)}
+              onBlur={() => setHeld(false)}
+            >
               {skills.map((s, i) => (
                 <li key={s.group}>
                   <button
@@ -184,8 +222,12 @@ export default function App() {
           {projects.map((p, i) => (
             <section key={p.id} id={p.id} className={`project ${i % 2 ? 'flip' : ''}`} data-stage={p.shape}>
               <article className="panel">
-                <p className="eyebrow">
-                  Project {i + 1} of {projects.length} · {p.when}
+                <p className="card-top">
+                  <span>
+                    <span className="sr-only">Featured project </span>
+                    <strong>0{i + 1}</strong> / 0{projects.length}
+                  </span>
+                  <span>{p.when}</span>
                 </p>
                 <h2>{p.name}</h2>
                 <p className="kind">{p.kind}</p>
@@ -196,7 +238,11 @@ export default function App() {
                   ))}
                 </ul>
                 <div className="actions">
-                  {p.live && <External href={p.live}>Live demo</External>}
+                  {p.live && (
+                    <a className="button solid" href={p.live} target="_blank" rel="noreferrer">
+                      Live demo ↗
+                    </a>
+                  )}
                   {p.code && <External href={p.code}>Code</External>}
                 </div>
               </article>
@@ -209,24 +255,6 @@ export default function App() {
         <Journey />
 
         <Contact onPlane={(state) => dots.current?.post(state) ?? 0} />
-
-        {/* a closing puzzle for mouse users; phones leave it out (see .name in the styles) */}
-        <section className="name" data-stage="name">
-          <h2 className="sr-only">{profile.name}</h2>
-          <p className="eyebrow">Something is hiding in these dots</p>
-          <div className="name-foot">
-            <p>Move your pointer until it makes sense.</p>
-            <p className="meter" ref={meter}>0% aligned</p>
-            <button
-              onClick={() => {
-                dots.current?.reveal()
-                setShown(!shown)
-              }}
-            >
-              {shown ? 'Hide it again' : 'Show me'}
-            </button>
-          </div>
-        </section>
 
         <Footer />
       </main>

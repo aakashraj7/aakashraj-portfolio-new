@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ResumeLoader from './ResumeLoader'
+import DownloadButton from './DownloadButton'
 
 const PDF = '/api/resume' // always the latest from FlowCV, see api/resume.js
 const LEAST = 1800 // long enough to watch the particles form the page
@@ -54,7 +55,7 @@ export default function Resume() {
       <div>
         <header>
           <p>Resume</p>
-          <a className="button" href={PDF} download="Aakashraj-S-Resume.pdf">Download</a>
+          <DownloadButton url={PDF} />
           <button onClick={() => ref.current.close()}>Close</button>
         </header>
         <div className="paper">
