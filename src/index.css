@@ -17,6 +17,27 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
+
+/* Scrollbar: a thin rail with tick marks and a white slider, like a measuring ruler */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track {
+  background:
+    linear-gradient(#ffffff40, #ffffff40) center / 1px 100% no-repeat,
+    repeating-linear-gradient(to bottom, #ffffff26 0 1px, transparent 1px 12px) right / 5px 100% no-repeat,
+    #000;
+  border-left: 1px solid var(--line);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, transparent 4px, #fff 4px 10px, transparent 10px);
+  background-clip: padding-box;
+  min-height: 48px;
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, transparent 3px, #fff 3px 11px, transparent 11px); }
+::-webkit-scrollbar-corner { background: #000; }
+/* Firefox has no custom shapes, so it only gets a matching colour */
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-width: thin; scrollbar-color: #fff #000; }
+}
 body { overflow-x: hidden; }
 a { color: inherit; text-decoration: none; }
 ul, ol { list-style: none; }
